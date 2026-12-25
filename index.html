@@ -280,7 +280,7 @@
                     </div>
 
                     <!-- Ana Ders Yönetimi (En Üstte) -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                    <div id="main-subject-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="text-base font-extrabold text-[#0b2545]">Ana Ders Yönetimi</h3>
                             <div class="flex items-center gap-2">
@@ -314,7 +314,10 @@
 
                     <!-- Alt Ders Yönetimi -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Alt Ders Yönetimi</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-base font-extrabold text-[#0b2545]">Alt Ders Yönetimi</h3>
+                            <span id="sub-subject-owner-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+                        </div>
                         <form onsubmit="handleAddSubSubject(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <select id="sub-subject-level" onchange="populateSubSubjectParentSelect()" class="sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
                                 <option value="all">Tüm Kademeler</option>
@@ -711,10 +714,32 @@
         // =====================================================================
         function applySubjectPermissions() {
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            document.getElementById('main-subject-form')?.classList.toggle('hidden', !isAdmin);
-            document.getElementById('subjects-level-filter')?.classList.toggle('hidden', !isAdmin);
-            document.getElementById('subjects-list-container')?.classList.toggle('hidden', !isAdmin);
-            document.getElementById('subject-permission-note')?.classList.toggle('hidden', isAdmin);
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+
+            const mainCard = document.getElementById('main-subject-card');
+            const mainForm = document.getElementById('main-subject-form');
+            const levelFilter = document.getElementById('subjects-level-filter');
+            const subjList = document.getElementById('subjects-list-container');
+            const note = document.getElementById('subject-permission-note');
+            const ownerBadge = document.getElementById('sub-subject-owner-badge');
+
+            if (mainCard) mainCard.classList.toggle('hidden', !isAdmin);
+            if (mainForm) mainForm.classList.toggle('hidden', !isAdmin);
+            if (levelFilter) levelFilter.classList.toggle('hidden', !isAdmin);
+            if (subjList) subjList.classList.toggle('hidden', !isAdmin);
+            if (note) note.classList.toggle('hidden', isAdmin);
+
+            if (ownerBadge) {
+                if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                    ownerBadge.textContent = `${levelLabel(userRole)} • ${userSubject}`;
+                    ownerBadge.classList.remove('hidden');
+                } else {
+                    ownerBadge.classList.add('hidden');
+                }
+            }
+
+            if (!isAdmin) resetSubjectForm();
             populateSubSubjectParentSelect();
         }
 
@@ -930,6 +955,11 @@
 
         async function handleAddSubSubject(e) {
             e.preventDefault();
+            if (!currentUser) {
+                showToast('Alt ders eklemek için giriş yapmalısınız.', 'danger');
+                return;
+            }
+
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
             const userRole = normalizeRoleKey(currentUser?.role);
             const userSubject = String(currentUser?.username || '').trim();
@@ -941,6 +971,9 @@
             if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
                 level = userRole;
                 parentName = userSubject;
+            } else if (!isAdmin) {
+                showToast('Alt ders ekleme yetkiniz bulunmuyor.', 'danger');
+                return;
             }
 
             if (!parentName || !name) return;
