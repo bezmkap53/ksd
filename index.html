@@ -702,7 +702,7 @@
             setTimeout(() => {
                 toast.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, 3500);
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
@@ -1190,7 +1190,7 @@
             if (prev && allowed.includes(prev)) sel.value = prev;
         }
 
-        function handleAddOutcome(event) {
+        async function handleAddOutcome(event) {
             event.preventDefault();
             const editId = document.getElementById('edit-outcome-id').value;
             const subject = document.getElementById('outcome-subject').value;
@@ -1206,15 +1206,20 @@
                 const idx = outcomes.findIndex(o => o.id === editId);
                 if (idx !== -1) {
                     const target = outcomes[idx];
-                    outcomes[idx] = { ...target, subject, grade, month, week, unit, topic, text };
-                    saveOutcomes();
                     if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
-                        supabaseClient.from('outcomes').update({
+                        const { error } = await supabaseClient.from('outcomes').update({
                             subject_name: subject,
                             grade: parseInt(grade, 10),
                             unit, topic, outcome_text: text, month, week
                         }).eq('id', target.dbId || parseInt(target.id, 10));
+                        if (error) {
+                            console.error('Supabase outcome update hatası:', error);
+                            showToast('Veritabanında güncellenemedi: ' + error.message, 'danger');
+                            return;
+                        }
                     }
+                    outcomes[idx] = { ...target, subject, grade, month, week, unit, topic, text };
+                    saveOutcomes();
                 }
                 resetOutcomeForm();
                 renderOutcomesList();
@@ -1222,26 +1227,36 @@
                 return;
             }
 
-            outcomes.unshift({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
-            saveOutcomes();
             if (supabaseClient) {
-                supabaseClient.from('outcomes').insert([{
+                const { data, error } = await supabaseClient.from('outcomes').insert([{
                     subject_name: subject,
                     grade: parseInt(grade, 10),
                     unit, topic, outcome_text: text, month, week
-                }]).select('id').single().then(({ data, error }) => {
-                    if (!error && data && outcomes[0]) {
-                        outcomes[0].id = String(data.id);
-                        outcomes[0].dbId = data.id;
-                        saveOutcomes();
-                        renderOutcomesList();
-                    }
+                }]).select('*').single();
+                if (error) {
+                    console.error('Supabase outcome insert hatası:', error);
+                    showToast('Veritabanına kaydedilemedi: ' + error.message, 'danger');
+                    return;
+                }
+                outcomes.unshift({
+                    id: String(data.id),
+                    dbId: data.id,
+                    subject: data.subject_name || subject,
+                    grade: String(data.grade || grade),
+                    month: data.month || month,
+                    week: data.week || week,
+                    unit: data.unit || unit,
+                    topic: data.topic || topic,
+                    text: data.outcome_text || text
                 });
+            } else {
+                outcomes.unshift({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
             }
+            saveOutcomes();
             document.getElementById('outcome-topic').value = '';
             document.getElementById('outcome-text').value = '';
             renderOutcomesList();
-            showToast(`"${subject}" (${grade}. Sınıf) için kazanım eklendi.`, 'success');
+            showToast(`"${subject}" (${grade}. Sınıf) için kazanım kaydedildi.`, 'success');
         }
 
         function editOutcome(id) {
