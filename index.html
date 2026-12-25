@@ -933,7 +933,7 @@
             if (!roleEl || !userEl) return;
 
             const role = normalizeRoleKey(roleEl.value);
-            const previousValue = userEl.value;
+            const previousValue = (userEl.value || '').trim();
 
             const fallbackUsers = [
                 { role: 'admin', username: 'admin', password: '123456' },
@@ -951,9 +951,12 @@
                 normalizeRoleKey(u.role) === role && String(u.username || '').trim() !== ''
             );
 
-            // Admin seçiliyse ve hiç admin kaydı yoksa varsayılan admin'i göster
-            if (role === 'admin' && filtered.length === 0) {
-                filtered = [{ role: 'admin', username: 'admin', password: '123456' }];
+            // Admin seçiliyse her durumda varsayılan admin kullanıcısını garanti et
+            if (role === 'admin') {
+                const hasAdmin = filtered.some(u => normalizeTr(u.username) === 'ADMIN');
+                if (!hasAdmin) {
+                    filtered = [{ role: 'admin', username: 'admin', password: '123456' }, ...filtered];
+                }
             }
 
             // Seçilen kademedeki dersleri de yedek olarak dahil et (users tablosunda eksikse)
@@ -983,6 +986,7 @@
             if (previousValue && uniqueNames.includes(previousValue)) {
                 userEl.value = previousValue;
             } else {
+                userEl.value = uniqueNames[0];
                 userEl.selectedIndex = 0;
             }
         }
