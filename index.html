@@ -1348,6 +1348,79 @@
                     renderUsersList();
                 }
 
+                    subjects = subjects.map(s =>
+                        (normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                            ? { name, level: levelValue }
+                            : s
+                    );
+                    subjects.sort((a, b) => a.name.localeCompare(b.name, 'tr') || a.level.localeCompare(b.level, 'tr'));
+                    saveSubjects();
+                    populateSubjectSelects();
+                    renderSubjectsList();
+                    renderSubSubjectsList();
+                    resetSubjectForm();
+                    showToast(`"${name}" dersi güncellendi.`, 'success');
+                    return;
+                }
+
+                const duplicateInTarget = subjects.some(s => normalizeTr(s.name) === normalizeTr(name) && s.level === levelValue);
+                if (duplicateInTarget) {
+                    showToast('Bu ders seçilen kademede zaten var.', 'warning');
+                    return;
+                }
+
+                if (supabaseClient) {
+                    try {
+                        const { data: existingRows, error: selErr } = await supabaseClient
+                            .from('subjects')
+                            .select('id, name')
+                            .ilike('name', name);
+                        const existingDb = !selErr && Array.isArray(existingRows) && existingRows.some(r => normalizeTr(r.name) === normalizeTr(name));
+                        if (!existingDb) {
+                            const { error } = await supabaseClient.from('subjects').insert([{ name }]);
+                            if (error && !/duplicate key|unique constraint/i.test(error.message || '')) {
+                                showToast('Supabase ders kaydı uyarısı: ' + error.message, 'warning');
+                            }
+                        }
+                    } catch (sbErr) {
+                        console.warn('Supabase subjects insert hatası:', sbErr);
+                    }
+                }
+
+                // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) seçilen kademede oluştur
+                const existsUser = users.some(u => normalizeRoleKey(u.role) === levelValue && normalizeTr(u.username) === normalizeTr(name));
+                if (!existsUser) {
+                    const defaultPass = '123456';
+                    let createdUser = null;
+                    if (supabaseClient) {
+                        try {
+                            const { data: uData, error: uErr } = await supabaseClient
+                                .from('users')
+                                .upsert([{ role: levelValue, username: name, password: defaultPass }], { onConflict: 'role,username' })
+                                .select('*')
+                                .maybeSingle();
+                            if (!uErr && uData) {
+                                createdUser = { id: uData.id, role: uData.role, username: uData.username, password: uData.password };
+                            } else if (uErr) {
+                                const { data: insData } = await supabaseClient
+                                    .from('users')
+                                    .insert([{ role: levelValue, username: name, password: defaultPass }])
+                                    .select('*')
+                                    .maybeSingle();
+                                if (insData) {
+                                    createdUser = { id: insData.id, role: insData.role, username: insData.username, password: insData.password };
+                                }
+                            }
+                        } catch (uCatchErr) {
+                            console.warn('Supabase users ekleme hatası:', uCatchErr);
+                        }
+                    }
+                    users.push(createdUser || { id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                    saveUsers();
+                    populateLoginUsers();
+                    renderUsersList();
+                }
+
                 subjects.push({ name, level: levelValue });
                 subjects.sort((a, b) => a.name.localeCompare(b.name, 'tr') || a.level.localeCompare(b.level, 'tr'));
                 saveSubjects();
