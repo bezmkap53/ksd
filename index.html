@@ -333,24 +333,26 @@
                         </div>
 
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full min-w-[820px] text-left border-collapse">
+                            <table class="w-full min-w-[960px] text-left border-collapse">
                                 <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
                                     <tr>
-                                        <th class="p-2.5 w-[18%]">Ünite / Tema</th>
-                                        <th class="p-2.5 w-[17%]">Konu</th>
-                                        <th class="p-2.5 w-[35%]">Öğrenme Çıktısı (Kazanım)</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sen. 1</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sen. 2</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sen. 3</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sen. 4</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sen. 5</th>
-                                        <th class="p-2.5 text-center w-[5%]">Sil</th>
+                                        <th class="p-2.5 w-[9%]">Ay</th>
+                                        <th class="p-2.5 w-[7%]">Hafta</th>
+                                        <th class="p-2.5 w-[15%]">Ünite / Tema</th>
+                                        <th class="p-2.5 w-[14%]">Konu</th>
+                                        <th class="p-2.5 w-[27%]">Öğrenme Çıktısı (Kazanım)</th>
+                                        <th class="p-2.5 text-center w-[4.5%]">Sen. 1</th>
+                                        <th class="p-2.5 text-center w-[4.5%]">Sen. 2</th>
+                                        <th class="p-2.5 text-center w-[4.5%]">Sen. 3</th>
+                                        <th class="p-2.5 text-center w-[4.5%]">Sen. 4</th>
+                                        <th class="p-2.5 text-center w-[4.5%]">Sen. 5</th>
+                                        <th class="p-2.5 text-center w-[5.5%]">Sil</th>
                                     </tr>
                                 </thead>
                                 <tbody id="form-rows-container"></tbody>
                                 <tfoot class="bg-slate-50 border-t border-slate-200 font-extrabold text-xs text-meb-navy">
                                     <tr>
-                                        <td colspan="3" class="p-3 text-right">TOPLAM SORU:</td>
+                                        <td colspan="5" class="p-3 text-right">TOPLAM SORU:</td>
                                         <td id="form-total-sen1" class="p-3 text-center">0</td>
                                         <td id="form-total-sen2" class="p-3 text-center">0</td>
                                         <td id="form-total-sen3" class="p-3 text-center">0</td>
@@ -466,6 +468,7 @@
                         </div>
 
                         <form onsubmit="handleAddOutcome(event)" class="p-5 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <input type="hidden" id="edit-outcome-id">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Ders</label>
                                 <select id="outcome-subject" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm outline-none"></select>
@@ -484,6 +487,16 @@
                                 </select>
                             </div>
                             <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ay</label>
+                                <input id="outcome-month" type="text" placeholder="Örn: Eylül"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Hafta</label>
+                                <input id="outcome-week" type="text" placeholder="Örn: 1. Hafta"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm outline-none">
+                            </div>
+                            <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Ünite / Tema</label>
                                 <input id="outcome-unit" type="text" required placeholder="Örn: Çarpanlar ve Katlar"
                                     class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm outline-none">
@@ -498,9 +511,12 @@
                                 <input id="outcome-text" type="text" required placeholder="Örn: Pozitif tam sayıların çarpanlarını bulur."
                                     class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm outline-none">
                             </div>
-                            <div>
-                                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-meb-navy hover:bg-meb-blue text-white text-sm font-bold transition">
+                            <div class="sm:col-span-2 flex items-center gap-2">
+                                <button id="outcome-submit-btn" type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-meb-navy hover:bg-meb-blue text-white text-sm font-bold transition">
                                     + Kazanım Ekle
+                                </button>
+                                <button id="outcome-cancel-btn" type="button" onclick="resetOutcomeForm()" class="hidden px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold transition">
+                                    İptal
                                 </button>
                             </div>
                         </form>
@@ -678,7 +694,7 @@
                     supabaseClient.from('users').select('id, role, username, password').order('id'),
                     supabaseClient.from('subjects').select('id, name').order('id'),
                     supabaseClient.from('sub_subjects').select('id, parent_subject_id, name').order('id'),
-                    supabaseClient.from('outcomes').select('id, subject_name, grade, unit, topic, outcome_text').order('id', { ascending: false }),
+                    supabaseClient.from('outcomes').select('id, subject_name, grade, unit, topic, outcome_text, month, week').order('id', { ascending: false }),
                     supabaseClient.from('ksdt_tables').select('id, external_id, level, grade, subject_name, term, updated_at').order('id', { ascending: false }),
                     supabaseClient.from('ksdt_table_rows').select('id, table_id, sort_order, unit, topic, outcome_text, sen1, sen2, sen3, sen4, sen5').order('sort_order')
                 ]);
@@ -712,7 +728,9 @@
                         grade: String(o.grade),
                         unit: o.unit,
                         topic: o.topic || '',
-                        text: o.outcome_text
+                        text: o.outcome_text,
+                        month: o.month || '',
+                        week: o.week || ''
                     }));
                     saveOutcomes();
                 }
@@ -1276,14 +1294,42 @@
 
         function handleAddOutcome(event) {
             event.preventDefault();
+            const editId = document.getElementById('edit-outcome-id').value;
             const subject = document.getElementById('outcome-subject').value;
             const grade = document.getElementById('outcome-grade').value;
+            const month = document.getElementById('outcome-month').value.trim();
+            const week = document.getElementById('outcome-week').value.trim();
             const unit = document.getElementById('outcome-unit').value.trim();
             const topic = document.getElementById('outcome-topic').value.trim();
             const text = document.getElementById('outcome-text').value.trim();
             if (!subject || !unit || !topic || !text) return;
 
-            outcomes.unshift({ id: 'out-' + Date.now(), subject, grade, unit, topic, text });
+            if (editId) {
+                const idx = outcomes.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    const target = outcomes[idx];
+                    outcomes[idx] = { ...target, subject, grade, month, week, unit, topic, text };
+                    saveOutcomes();
+                    if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
+                        supabaseClient.from('outcomes').update({
+                            subject_name: subject,
+                            grade: parseInt(grade, 10),
+                            unit,
+                            topic,
+                            outcome_text: text,
+                            month,
+                            week
+                        }).eq('id', target.dbId || parseInt(target.id, 10))
+                            .then(({ error }) => { if (error) console.error('Supabase outcome update:', error); });
+                    }
+                }
+                resetOutcomeForm();
+                renderOutcomesList();
+                showToast('Kazanım güncellendi.', 'success');
+                return;
+            }
+
+            outcomes.unshift({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
             saveOutcomes();
             if (supabaseClient) {
                 supabaseClient.from('outcomes').insert([{
@@ -1291,7 +1337,9 @@
                     grade: parseInt(grade, 10),
                     unit,
                     topic,
-                    outcome_text: text
+                    outcome_text: text,
+                    month,
+                    week
                 }]).select('id').single().then(({ data, error }) => {
                     if (!error && data && outcomes[0]) {
                         outcomes[0].id = String(data.id);
@@ -1305,6 +1353,33 @@
             document.getElementById('outcome-text').value = '';
             renderOutcomesList();
             showToast(`"${subject}" (${grade}. Sınıf) için kazanım eklendi.`, 'success');
+        }
+
+        function editOutcome(id) {
+            const o = outcomes.find(item => item.id === id);
+            if (!o) return;
+            document.getElementById('edit-outcome-id').value = o.id;
+            document.getElementById('outcome-subject').value = o.subject;
+            document.getElementById('outcome-grade').value = String(o.grade);
+            document.getElementById('outcome-month').value = o.month || '';
+            document.getElementById('outcome-week').value = o.week || '';
+            document.getElementById('outcome-unit').value = o.unit || '';
+            document.getElementById('outcome-topic').value = o.topic || '';
+            document.getElementById('outcome-text').value = o.text || '';
+            document.getElementById('outcome-submit-btn').textContent = 'Güncelle';
+            document.getElementById('outcome-cancel-btn').classList.remove('hidden');
+            document.getElementById('outcome-month').focus();
+        }
+
+        function resetOutcomeForm() {
+            document.getElementById('edit-outcome-id').value = '';
+            document.getElementById('outcome-month').value = '';
+            document.getElementById('outcome-week').value = '';
+            document.getElementById('outcome-unit').value = '';
+            document.getElementById('outcome-topic').value = '';
+            document.getElementById('outcome-text').value = '';
+            document.getElementById('outcome-submit-btn').textContent = '+ Kazanım Ekle';
+            document.getElementById('outcome-cancel-btn').classList.add('hidden');
         }
 
         function deleteOutcome(id) {
@@ -1338,15 +1413,16 @@
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-meb-blue">${escapeHtml(o.subject)}</span>
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(o.grade)}. Sınıf</span>
-                            <span class="text-xs font-semibold text-meb-navy">${escapeHtml(o.unit)}</span>
-                            ${o.topic ? `<span class="text-xs font-semibold text-meb-red">• ${escapeHtml(o.topic)}</span>` : ''}
-                        </div>
-                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(o.text)}</p>
+                    <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        <button type="button" onclick="editOutcome('${o.id}')"
+                            class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Kazanımı Düzenle">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteOutcome('${o.id}')"
+                            class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Kazanımı Sil">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
                     </div>
-                    <button type="button" onclick="deleteOutcome('${o.id}')"
-                        class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition shrink-0 self-end sm:self-center" title="Kazanımı Sil">
-                        <i class="fa-solid fa-trash-can text-xs"></i>
-                    </button>
                 </div>`).join('');
         }
 
@@ -1383,7 +1459,7 @@
         function addOutcomeFromPicker(id) {
             const o = outcomes.find(item => item.id === id);
             if (!o) return;
-            addFormRow(o.unit, o.topic || '', o.text, [1, 0, 0, 0, 0]);
+            addFormRow(o.unit, o.topic || '', o.text, [1, 0, 0, 0, 0], o.month || '', o.week || '');
             showToast('Kazanım tabloya eklendi.', 'success');
         }
 
@@ -1401,16 +1477,21 @@
             if (Array.isArray(r.scenarios) && r.scenarios.length === 5) {
                 return r.scenarios.map(v => parseInt(v, 10) || 0);
             }
-            const c = parseInt(r.count, 10) || 0;
-            return [c, 0, 0, 0, 0];
+            return [parseInt(r.count, 10) || 0, 0, 0, 0, 0];
         }
 
-        function addFormRow(unit = '', topic = '', outcome = '', scenarios = [0, 0, 0, 0, 0]) {
+        function addFormRow(unit = '', topic = '', outcome = '', scenarios = [0, 0, 0, 0, 0], month = '', week = '') {
             const tbody = document.getElementById('form-rows-container');
             if (!tbody) return;
             const tr = document.createElement('tr');
             tr.className = 'form-row border-b border-slate-200';
             tr.innerHTML = `
+                <td class="p-2 align-top">
+                    <input type="text" class="row-month w-full px-2 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs focus:ring-2 focus:ring-meb-blue focus:border-meb-blue outline-none" placeholder="Ay" value="${escapeHtml(month)}">
+                </td>
+                <td class="p-2 align-top">
+                    <input type="text" class="row-week w-full px-2 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs focus:ring-2 focus:ring-meb-blue focus:border-meb-blue outline-none" placeholder="Hafta" value="${escapeHtml(week)}">
+                </td>
                 <td class="p-2 align-top">
                     <textarea class="row-unit w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-meb-blue focus:border-meb-blue outline-none" rows="2" placeholder="Ünite / Tema">${escapeHtml(unit)}</textarea>
                 </td>
@@ -1469,7 +1550,7 @@
             tbody.innerHTML = '';
             const matches = outcomes.filter(o => o.subject === subject && String(o.grade) === String(grade));
             if (matches.length > 0) {
-                matches.forEach(o => addFormRow(o.unit, o.topic || '', o.text, [0, 0, 0, 0, 0]));
+                matches.forEach(o => addFormRow(o.unit, o.topic || '', o.text, [0, 0, 0, 0, 0], o.month || '', o.week || ''));
             } else {
                 addFormRow();
             }
