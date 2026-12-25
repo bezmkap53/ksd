@@ -653,10 +653,14 @@
         }
 
         function getSubjectLevel(subjectName) {
-            const list = normalizeSubjectsArray(subjects);
-            const matches = list.filter(s => normalizeTr(s.name) === normalizeTr(subjectName));
+            const list = Array.isArray(subjects) ? subjects : [];
+            const matches = list.filter(s => {
+                if (typeof s === 'string') return normalizeTr(s) === normalizeTr(subjectName);
+                return s && normalizeTr(s.name) === normalizeTr(subjectName);
+            });
             if (matches.length === 1) {
-                return matches[0].level === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul';
+                const lvl = typeof matches[0] === 'string' ? 'ortaokul' : normalizeLevelKey(matches[0].level);
+                return lvl === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul';
             }
             if (matches.length > 1) {
                 return 'Ortaokul / Ortaöğretim';
