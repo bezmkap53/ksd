@@ -336,18 +336,70 @@
 
                     <!-- Kazanım Havuzu -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Kazanım Havuzu</h3>
-                        <form onsubmit="handleAddOutcome(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-                            <input id="outcome-subject" type="text" placeholder="Ders adı" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                            <input id="outcome-grade" type="number" min="5" max="12" value="5" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                            <input id="outcome-unit" type="text" placeholder="Ünite" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                            <input id="outcome-topic" type="text" placeholder="Konu" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                            <input id="outcome-text" type="text" placeholder="Kazanım metni" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                            <button type="submit" class="rounded-xl bg-[#0b2545] text-white text-xs font-bold px-3 py-2">
-                                + Kazanım Ekle
-                            </button>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base font-extrabold text-[#0b2545]">Kazanım Havuzu</h3>
+                                <p class="text-xs text-slate-500">Kazanımları kademe, ders, sınıf, ay, hafta ve ünite bilgileriyle ekleyip düzenleyebilirsiniz.</p>
+                            </div>
+                            <span id="outcomes-count-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0 Kazanım</span>
+                        </div>
+
+                        <form id="outcome-form" onsubmit="handleAddOutcome(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                            <select id="outcome-level" onchange="populateOutcomeSubjectSelects()" required class="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                                <option value="ortaokul">Ortaokul</option>
+                                <option value="ortaogretim">Ortaöğretim</option>
+                            </select>
+                            <select id="outcome-subject" required class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+                            <select id="outcome-grade" required class="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                                <option value="5">5. Sınıf</option>
+                                <option value="6">6. Sınıf</option>
+                                <option value="7">7. Sınıf</option>
+                                <option value="8">8. Sınıf</option>
+                                <option value="9">9. Sınıf</option>
+                                <option value="10">10. Sınıf</option>
+                                <option value="11">11. Sınıf</option>
+                                <option value="12">12. Sınıf</option>
+                            </select>
+                            <input id="outcome-month" type="text" placeholder="Ay (Örn: Eylül)" class="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <input id="outcome-week" type="text" placeholder="Hafta (Örn: 1-3. Hafta)" class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <input id="outcome-unit" type="text" placeholder="Ünite / Tema" required class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <input id="outcome-topic" type="text" placeholder="Konu (opsiyonel)" class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <input id="outcome-text" type="text" placeholder="Kazanım / Öğrenme Çıktısı metni" required class="lg:col-span-4 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <div class="lg:col-span-2 flex gap-2">
+                                <button id="outcome-submit-btn" type="submit" class="flex-1 rounded-xl bg-[#0b2545] hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 transition">
+                                    + Kazanım Ekle
+                                </button>
+                                <button id="outcome-cancel-btn" type="button" onclick="resetOutcomeForm()" class="hidden rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold px-3 py-2 transition">
+                                    İptal
+                                </button>
+                            </div>
                         </form>
-                        <div id="outcomes-list-container" class="space-y-2 max-h-80 overflow-y-auto"></div>
+
+                        <!-- Filtreleme -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                            <input id="outcomes-filter-search" oninput="renderOutcomesList()" type="text" placeholder="Ünite, konu veya kazanım ara..." class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+                            <select id="outcomes-filter-level" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                                <option value="">Tüm Kademeler</option>
+                                <option value="ortaokul">Ortaokul</option>
+                                <option value="ortaogretim">Ortaöğretim</option>
+                            </select>
+                            <select id="outcomes-filter-subject" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                                <option value="">Tüm Dersler</option>
+                            </select>
+                            <select id="outcomes-filter-grade" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                                <option value="">Tüm Sınıflar</option>
+                                <option value="5">5. Sınıf</option>
+                                <option value="6">6. Sınıf</option>
+                                <option value="7">7. Sınıf</option>
+                                <option value="8">8. Sınıf</option>
+                                <option value="9">9. Sınıf</option>
+                                <option value="10">10. Sınıf</option>
+                                <option value="11">11. Sınıf</option>
+                                <option value="12">12. Sınıf</option>
+                            </select>
+                        </div>
+
+                        <div id="outcomes-list-container" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
                     </div>
                 </div>
 
@@ -490,6 +542,7 @@
         let currentUser = null;
         let editingSubjectKey = null;
         let editingUserKey = null;
+        let editingOutcomeId = null;
         let activeTableId = null;
 
         function loadStorage(key, fallback) {
@@ -1171,60 +1224,319 @@
         // =====================================================================
         // KAZANIM & TATİL HAFTALARI
         // =====================================================================
+        function populateOutcomeSubjectSelects() {
+            const levelSel = document.getElementById('outcome-level');
+            const formSel = document.getElementById('outcome-subject');
+            const filterSel = document.getElementById('outcomes-filter-subject');
+            if (!formSel && !filterSel) return;
+
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+
+            if (levelSel) {
+                if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                    levelSel.value = userRole;
+                    levelSel.disabled = true;
+                } else {
+                    levelSel.disabled = false;
+                }
+            }
+
+            const selectedLevel = normalizeLevelKey(levelSel?.value || 'ortaokul');
+
+            const allNames = Array.from(new Set([
+                ...subjects.map(s => s.name),
+                ...subSubjects.map(ss => ss.name),
+                ...outcomes.map(o => o.subjectName)
+            ].filter(Boolean))).sort((a, b) => a.localeCompare(b, 'tr-TR'));
+
+            if (formSel) {
+                if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                    const ownSubs = subSubjects
+                        .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(userSubject))
+                        .map(ss => ss.name);
+                    const allowed = Array.from(new Set([userSubject, ...ownSubs].filter(Boolean)));
+                    formSel.innerHTML = allowed.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+                    formSel.disabled = allowed.length <= 1;
+                } else {
+                    const levelSubjects = subjects
+                        .filter(s => normalizeLevelKey(s.level) === selectedLevel)
+                        .map(s => s.name);
+                    const levelSubSubjects = subSubjects
+                        .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === selectedLevel)
+                        .map(ss => ss.name);
+                    const namesForLevel = Array.from(new Set([...levelSubjects, ...levelSubSubjects].filter(Boolean)))
+                        .sort((a, b) => a.localeCompare(b, 'tr-TR'));
+                    const prev = formSel.value;
+                    formSel.disabled = false;
+                    formSel.innerHTML = namesForLevel.length
+                        ? namesForLevel.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
+                        : `<option value="">Bu kademede ders yok</option>`;
+                    if (prev && namesForLevel.includes(prev)) formSel.value = prev;
+                }
+            }
+
+            if (filterSel) {
+                const prev = filterSel.value;
+                filterSel.innerHTML = `<option value="">Tüm Dersler</option>` +
+                    allNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+                if (prev && allNames.includes(prev)) filterSel.value = prev;
+            }
+        }
+
+        function resetOutcomeForm() {
+            editingOutcomeId = null;
+            const form = document.getElementById('outcome-form');
+            if (form) form.reset();
+            populateOutcomeSubjectSelects();
+            const submitBtn = document.getElementById('outcome-submit-btn');
+            if (submitBtn) submitBtn.textContent = '+ Kazanım Ekle';
+            document.getElementById('outcome-cancel-btn')?.classList.add('hidden');
+        }
+
+        function editOutcome(id) {
+            const target = outcomes.find(o => String(o.id) === String(id));
+            if (!target) return;
+            editingOutcomeId = target.id;
+            const targetLevel = normalizeLevelKey(target.level || (Number(target.grade) >= 9 ? 'ortaogretim' : 'ortaokul'));
+            const levelSel = document.getElementById('outcome-level');
+            if (levelSel) levelSel.value = targetLevel;
+            populateOutcomeSubjectSelects();
+            const subjSel = document.getElementById('outcome-subject');
+            if (subjSel && target.subjectName) {
+                if (!Array.from(subjSel.options).some(opt => opt.value === target.subjectName)) {
+                    const opt = document.createElement('option');
+                    opt.value = target.subjectName;
+                    opt.textContent = target.subjectName;
+                    subjSel.appendChild(opt);
+                }
+                subjSel.value = target.subjectName;
+            }
+            document.getElementById('outcome-grade').value = String(target.grade || 5);
+            document.getElementById('outcome-month').value = target.month || '';
+            document.getElementById('outcome-week').value = target.week || '';
+            document.getElementById('outcome-unit').value = target.unit || '';
+            document.getElementById('outcome-topic').value = target.topic || '';
+            document.getElementById('outcome-text').value = target.outcomeText || '';
+            document.getElementById('outcome-submit-btn').textContent = 'Güncelle';
+            document.getElementById('outcome-cancel-btn')?.classList.remove('hidden');
+            document.getElementById('outcome-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
         function handleAddOutcome(e) {
             e.preventDefault();
-            outcomes.push({
-                id: 'out-' + Date.now(),
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            let level = normalizeLevelKey(document.getElementById('outcome-level')?.value || 'ortaokul');
+            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                level = userRole;
+            }
+            const payload = {
+                level,
                 subjectName: document.getElementById('outcome-subject').value.trim(),
                 grade: Number(document.getElementById('outcome-grade').value) || 5,
+                month: document.getElementById('outcome-month').value.trim(),
+                week: document.getElementById('outcome-week').value.trim(),
                 unit: document.getElementById('outcome-unit').value.trim(),
                 topic: document.getElementById('outcome-topic').value.trim(),
                 outcomeText: document.getElementById('outcome-text').value.trim()
-            });
+            };
+            if (!payload.subjectName || !payload.unit || !payload.outcomeText) {
+                showToast('Ders, ünite ve kazanım metni zorunludur.', 'danger');
+                return;
+            }
+
+            if (editingOutcomeId) {
+                const idx = outcomes.findIndex(o => String(o.id) === String(editingOutcomeId));
+                if (idx !== -1) outcomes[idx] = { ...outcomes[idx], ...payload };
+                showToast('Kazanım güncellendi.', 'success');
+            } else {
+                outcomes.unshift({ id: 'out-' + Date.now(), ...payload });
+                showToast('Kazanım eklendi.', 'success');
+            }
+
             saveOutcomes(outcomes);
-            e.target.reset();
+            resetOutcomeForm();
             renderOutcomesList();
-            showToast('Kazanım eklendi.', 'success');
         }
 
         function deleteOutcome(id) {
             outcomes = outcomes.filter(o => String(o.id) !== String(id));
+            if (String(editingOutcomeId) === String(id)) resetOutcomeForm();
             saveOutcomes(outcomes);
             renderOutcomesList();
+            showToast('Kazanım silindi.', 'info');
         }
 
         function renderOutcomesList() {
+            populateOutcomeSubjectSelects();
             const container = document.getElementById('outcomes-list-container');
+            const badge = document.getElementById('outcomes-count-badge');
             if (!container) return;
-            if (outcomes.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400">Kayıtlı kazanım bulunmuyor.</p>`;
+
+            const q = normalizeTr(document.getElementById('outcomes-filter-search')?.value || '');
+            const fLevel = document.getElementById('outcomes-filter-level')?.value || '';
+            const fSubj = normalizeTr(document.getElementById('outcomes-filter-subject')?.value || '');
+            const fGrade = String(document.getElementById('outcomes-filter-grade')?.value || '');
+
+            const filtered = outcomes.filter(o => {
+                const oLevel = normalizeLevelKey(o.level || (Number(o.grade) >= 9 ? 'ortaogretim' : 'ortaokul'));
+                if (fLevel && oLevel !== fLevel) return false;
+                if (fSubj && normalizeTr(o.subjectName) !== fSubj) return false;
+                if (fGrade && String(o.grade) !== fGrade) return false;
+                if (q) {
+                    const hay = normalizeTr(`${levelLabel(oLevel)} ${o.subjectName} ${o.unit} ${o.topic || ''} ${o.outcomeText} ${o.month || ''} ${o.week || ''}`);
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (badge) badge.textContent = `${filtered.length} Kazanım`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">Kayıtlı veya filtreye uygun kazanım bulunmuyor.</p>`;
                 return;
             }
-            container.innerHTML = outcomes.map(o => `
-                <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 text-xs">
-                    <div>
-                        <span class="font-bold text-[#0b2545]">${escapeHtml(o.subjectName)} (${o.grade}. Sınıf)</span> —
-                        <span>${escapeHtml(o.outcomeText)}</span>
+
+            container.innerHTML = filtered.map(o => {
+                const oLevel = normalizeLevelKey(o.level || (Number(o.grade) >= 9 ? 'ortaogretim' : 'ortaokul'));
+                const lvlBadgeClass = oLevel === 'ortaogretim'
+                    ? 'bg-purple-100 text-purple-800'
+                    : 'bg-sky-100 text-sky-800';
+                return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white transition">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${lvlBadgeClass}">${levelLabel(oLevel)}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#0b2545] text-white">${escapeHtml(o.subjectName)}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">${o.grade}. Sınıf</span>
+                            ${o.month || o.week ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${escapeHtml([o.month, o.week].filter(Boolean).join(' • '))}</span>` : ''}
+                            <span class="text-xs font-bold text-slate-700">${escapeHtml(o.unit)}${o.topic ? ` / ${escapeHtml(o.topic)}` : ''}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(o.outcomeText)}</p>
                     </div>
-                    <button onclick="deleteOutcome('${escapeHtml(o.id)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold shrink-0">Sil</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="editOutcome('${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold">Düzenle</button>
+                        <button onclick="deleteOutcome('${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">Sil</button>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // TABLO OLUŞTURMA / LİSTELEME / SİLME
+        // =====================================================================
+        function handleCreateTable(e) {
+            e.preventDefault();
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            let level = document.getElementById('new-tbl-level')?.value || 'Ortaokul';
+            let subjectName = String(document.getElementById('new-tbl-subject')?.value || '').trim();
+            const grade = Number(document.getElementById('new-tbl-grade')?.value) || 5;
+            const term = String(document.getElementById('new-tbl-term')?.value || '').trim();
+
+            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                level = levelLabel(userRole);
+                subjectName = String(currentUser.username || '').trim();
+            }
+
+            if (!subjectName || !term) {
+                showToast('Ders ve dönem bilgisi zorunludur.', 'danger');
+                return;
+            }
+
+            const newTable = {
+                id: 'tbl-' + Date.now(),
+                level,
+                grade,
+                subjectName,
+                term,
+                updatedAt: new Date().toISOString().slice(0, 10),
+                rows: []
+            };
+            tables.unshift(newTable);
+            saveTables(tables);
+            const termInput = document.getElementById('new-tbl-term');
+            if (termInput) termInput.value = '';
+            renderAdminTablesList();
+            renderPublicTables();
+            openTableEditor(newTable.id);
+            showToast('Yeni tablo oluşturuldu.', 'success');
+        }
+
+        function deleteTable(id) {
+            const target = tables.find(t => String(t.id) === String(id));
+            if (!target) return;
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+            if (!isAdmin && (normalizeLevelKey(target.level) !== userRole || normalizeTr(target.subjectName) !== normalizeTr(userSubject))) {
+                showToast('Yalnızca kendi dersinize ait tabloları silebilirsiniz.', 'danger');
+                return;
+            }
+            tables = tables.filter(t => String(t.id) !== String(id));
+            if (String(activeTableId) === String(id)) closeTableEditor();
+            saveTables(tables);
+            renderAdminTablesList();
+            renderPublicTables();
+            showToast('Tablo silindi.', 'info');
+        }
+
+        function renderAdminTablesList() {
+            const container = document.getElementById('admin-tables-list');
+            if (!container) return;
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+
+            const visible = tables.filter(t => {
+                if (isAdmin) return true;
+                return normalizeLevelKey(t.level) === userRole && normalizeTr(t.subjectName) === normalizeTr(userSubject);
+            });
+
+            if (visible.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400">Henüz kayıtlı tablo bulunmuyor.</p>`;
+                return;
+            }
+
+            container.innerHTML = visible.map(t => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">${escapeHtml(t.level)}</span>
+                            <span class="text-sm font-bold text-[#0b2545]">${escapeHtml(t.subjectName)} — ${t.grade}. Sınıf</span>
+                        </div>
+                        <p class="text-xs text-slate-500">${escapeHtml(t.term)} • Güncelleme: ${escapeHtml(t.updatedAt || '')}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="openTableEditor('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0b2545] text-white hover:bg-slate-800">Düzenle</button>
+                        <button onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
+                    </div>
                 </div>
             `).join('');
         }
 
+        // =====================================================================
+        // TATİL HAFTALARI YÖNETİMİ
+        // =====================================================================
         function handleAddHoliday(e) {
             e.preventDefault();
             if (normalizeRoleKey(currentUser?.role) !== 'admin') {
                 showToast('Tatil haftası ekleme yetkisi yalnızca yöneticiye aittir.', 'danger');
                 return;
             }
-            holidays.push({
-                id: 'hol-' + Date.now(),
-                month: document.getElementById('holiday-month').value.trim(),
-                week: document.getElementById('holiday-week').value.trim(),
-                label: document.getElementById('holiday-label').value.trim()
-            });
+            const month = String(document.getElementById('holiday-month')?.value || '').trim();
+            const week = String(document.getElementById('holiday-week')?.value || '').trim();
+            const label = String(document.getElementById('holiday-label')?.value || '').trim();
+            if (!month || !week || !label) return;
+
+            holidays.push({ id: 'hol-' + Date.now(), month, week, label });
             saveHolidays(holidays);
-            e.target.reset();
+            document.getElementById('holiday-month').value = '';
+            document.getElementById('holiday-week').value = '';
+            document.getElementById('holiday-label').value = '';
             renderHolidaysList();
             showToast('Tatil haftası eklendi.', 'success');
         }
@@ -1237,87 +1549,24 @@
             holidays = holidays.filter(h => String(h.id) !== String(id));
             saveHolidays(holidays);
             renderHolidaysList();
+            showToast('Tatil haftası silindi.', 'info');
         }
 
         function renderHolidaysList() {
             const container = document.getElementById('holidays-list-container');
             if (!container) return;
-            if (holidays.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400">Kayıtlı tatil haftası yok.</p>`;
+            if (!holidays.length) {
+                container.innerHTML = `<p class="text-xs text-slate-400">Henüz kayıtlı tatil haftası bulunmuyor.</p>`;
                 return;
             }
             container.innerHTML = holidays.map(h => `
-                <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 text-xs">
-                    <span class="font-bold text-slate-800">${escapeHtml(h.month)} — ${escapeHtml(h.week)} (${escapeHtml(h.label)})</span>
-                    <button onclick="deleteHoliday('${escapeHtml(h.id)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold">Sil</button>
-                </div>
-            `).join('');
-        }
-
-        // =====================================================================
-        // TABLO YÖNETİMİ & KAMU LİSTESİ
-        // =====================================================================
-        function handleCreateTable(e) {
-            e.preventDefault();
-            const level = document.getElementById('new-tbl-level').value;
-            const grade = Number(document.getElementById('new-tbl-grade').value) || 5;
-            const subjectName = document.getElementById('new-tbl-subject').value;
-            const term = document.getElementById('new-tbl-term').value.trim();
-            if (!subjectName || !term) return;
-
-            const newTbl = {
-                id: 'tbl-' + Date.now(),
-                level,
-                grade,
-                subjectName,
-                term,
-                updatedAt: new Date().toISOString().slice(0, 10),
-                rows: []
-            };
-            tables.unshift(newTbl);
-            saveTables(tables);
-            document.getElementById('new-tbl-term').value = '';
-            renderAdminTablesList();
-            renderPublicTables();
-            openTableEditor(newTbl.id);
-            showToast('Tablo oluşturuldu.', 'success');
-        }
-
-        function deleteTable(id) {
-            tables = tables.filter(t => String(t.id) !== String(id));
-            saveTables(tables);
-            if (activeTableId === id) closeTableEditor();
-            renderAdminTablesList();
-            renderPublicTables();
-            showToast('Tablo silindi.', 'info');
-        }
-
-        function renderAdminTablesList() {
-            const container = document.getElementById('admin-tables-list');
-            if (!container) return;
-
-            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            const visible = tables.filter(t => {
-                if (isAdmin) return true;
-                return normalizeTr(t.subjectName) === normalizeTr(currentUser?.username) &&
-                    normalizeLevelKey(t.level) === normalizeRoleKey(currentUser?.role);
-            });
-
-            if (visible.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400">Henüz tablo bulunmuyor.</p>`;
-                return;
-            }
-
-            container.innerHTML = visible.map(t => `
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
-                    <div>
-                        <div class="text-sm font-bold text-[#0b2545]">${escapeHtml(t.subjectName)} — ${t.grade}. Sınıf (${escapeHtml(t.level)})</div>
-                        <div class="text-xs text-slate-500">${escapeHtml(t.term)} • ${t.rows?.length || 0} satır</div>
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">${escapeHtml(h.month)}</span>
+                        <span class="text-xs font-semibold text-slate-600">${escapeHtml(h.week)}</span>
+                        <span class="text-sm font-bold text-slate-800">${escapeHtml(h.label)}</span>
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="openTableEditor('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100">Düzenle</button>
-                        <button onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
-                    </div>
+                    <button onclick="deleteHoliday('${escapeHtml(h.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
                 </div>
             `).join('');
         }
@@ -1512,7 +1761,10 @@
                 handleAddSubSubject,
                 deleteSubSubject,
                 handleAddOutcome,
+                editOutcome,
+                resetOutcomeForm,
                 deleteOutcome,
+                renderOutcomesList,
                 resetUserForm,
                 editUser,
                 handleAddUser,
