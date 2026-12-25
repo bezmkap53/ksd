@@ -1299,32 +1299,23 @@
             const target = outcomes.find(o => String(o.id) === String(id));
             if (!target) return;
             editingOutcomeId = target.id;
-            const targetLevel = normalizeLevelKey(target.level || (Number(target.grade) >= 9 ? 'ortaogretim' : 'ortaokul'));
             const levelSel = document.getElementById('outcome-level');
-            if (levelSel) levelSel.value = targetLevel;
+            if (levelSel) levelSel.value = normalizeLevelKey(target.level || (Number(target.grade) >= 9 ? 'ortaogretim' : 'ortaokul'));
             populateOutcomeSubjectSelects();
             const subjSel = document.getElementById('outcome-subject');
-            if (subjSel && target.subjectName) {
-                if (!Array.from(subjSel.options).some(opt => opt.value === target.subjectName)) {
-                    const opt = document.createElement('option');
-                    opt.value = target.subjectName;
-                    opt.textContent = target.subjectName;
-                    subjSel.appendChild(opt);
-                }
-                subjSel.value = target.subjectName;
-            }
+            if (subjSel) subjSel.value = target.subjectName;
             document.getElementById('outcome-grade').value = String(target.grade || 5);
             document.getElementById('outcome-month').value = target.month || '';
             document.getElementById('outcome-week').value = target.week || '';
             document.getElementById('outcome-unit').value = target.unit || '';
             document.getElementById('outcome-topic').value = target.topic || '';
             document.getElementById('outcome-text').value = target.outcomeText || '';
-            document.getElementById('outcome-submit-btn').textContent = 'Güncelle';
+            const submitBtn = document.getElementById('outcome-submit-btn');
+            if (submitBtn) submitBtn.textContent = 'Güncelle';
             document.getElementById('outcome-cancel-btn')?.classList.remove('hidden');
-            document.getElementById('outcome-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        function handleAddOutcome(e) {
+        async function handleAddOutcome(e) {
             e.preventDefault();
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
             const userRole = normalizeRoleKey(currentUser?.role);
@@ -1350,9 +1341,37 @@
             if (editingOutcomeId) {
                 const idx = outcomes.findIndex(o => String(o.id) === String(editingOutcomeId));
                 if (idx !== -1) outcomes[idx] = { ...outcomes[idx], ...payload };
+                if (supabaseClient && !String(editingOutcomeId).startsWith('out-')) {
+                    try {
+                        await supabaseClient.from('outcomes').update({
+                            subject_name: payload.subjectName,
+                            grade: payload.grade,
+                            month: payload.month,
+                            week: payload.week,
+                            unit: payload.unit,
+                            topic: payload.topic,
+                            outcome_text: payload.outcomeText
+                        }).eq('id', editingOutcomeId);
+                    } catch {}
+                }
                 showToast('Kazanım güncellendi.', 'success');
             } else {
-                outcomes.unshift({ id: 'out-' + Date.now(), ...payload });
+                let insertedId = 'out-' + Date.now();
+                if (supabaseClient) {
+                    try {
+                        const { data, error } = await supabaseClient.from('outcomes').insert({
+                            subject_name: payload.subjectName,
+                            grade: payload.grade,
+                            month: payload.month,
+                            week: payload.week,
+                            unit: payload.unit,
+                            topic: payload.topic,
+                            outcome_text: payload.outcomeText
+                        }).select('id').single();
+                        if (!error && data?.id) insertedId = data.id;
+                    } catch {}
+                }
+                outcomes.unshift({ id: insertedId, ...payload });
                 showToast('Kazanım eklendi.', 'success');
             }
 
@@ -1361,8 +1380,13 @@
             renderOutcomesList();
         }
 
-        function deleteOutcome(id) {
+        async function deleteOutcome(id) {
             outcomes = outcomes.filter(o => String(o.id) !== String(id));
+            if (supabaseClient && !String(id).startsWith('out-')) {
+                try {
+                    await supabaseClient.from('outcomes').delete().eq('id', id);
+                } catch {}
+            }
             if (String(editingOutcomeId) === String(id)) resetOutcomeForm();
             saveOutcomes(outcomes);
             renderOutcomesList();
@@ -1714,6 +1738,29 @@
         }
 
         async function syncAllFromSupabase(notifySuccess = false) {
+            if (supabaseClient) {
+                try {
+                    const { data: outData, error: outErr } = await supabaseClient
+                        .from('outcomes')
+                        .select('*')
+                        .order('id', { ascending: true });
+                    if (!outErr && Array.isArray(outData)) {
+                        outcomes = outData.map(row => ({
+                            id: row.id,
+                            level: Number(row.grade) >= 9 ? 'ortaogretim' : 'ortaokul',
+                            subjectName: String(row.subject_name || '').trim(),
+                            grade: Number(row.grade) || 5,
+                            month: String(row.month || '').trim(),
+                            week: String(row.week || '').trim(),
+                            unit: String(row.unit || '').trim(),
+                            topic: String(row.topic || '').trim(),
+                            outcomeText: String(row.outcome_text || '').trim()
+                        }));
+                        saveOutcomes(outcomes);
+                    }
+                } catch {}
+            }
+
             populateLoginUsers();
             populateSubjectSelects();
             renderPublicTables();
@@ -1726,7 +1773,7 @@
                 renderUsersList();
                 renderHolidaysList();
             }
-            if (notifySuccess) showToast('Veriler eşitlendi.', 'success');
+            if (notifySuccess) showToast('Veriler Supabase ile eşitlendi.', 'success');
         }
 
         // =====================================================================
@@ -1785,7 +1832,8 @@
             populateLoginUsers();
             populateSubjectSelects();
             renderPublicTables();
+            syncAllFromSupabase(false);
         });
     </script>
 </body>
-</html>
+</html></selection-tag>
