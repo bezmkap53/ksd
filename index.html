@@ -307,13 +307,13 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Sınıf</label>
-                                <select id="form-grade"
+                                <select id="form-grade" onchange="loadAllOutcomesForSelection()"
                                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-meb-blue outline-none">
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Ders</label>
-                                <select id="form-subject"
+                                <select id="form-subject" onchange="loadAllOutcomesForSelection()"
                                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-meb-blue outline-none disabled:bg-slate-100">
                                 </select>
                                 <p id="form-subject-lock-hint" class="hidden text-[11px] text-amber-600 font-semibold mt-1">
@@ -1454,12 +1454,25 @@
             if (editId) editId.value = '';
             const title = document.getElementById('table-form-title');
             if (title) title.innerHTML = '<i class="fa-solid fa-plus-circle text-meb-blue"></i><span>Yeni Tablo Oluştur</span>';
+            applyRoleLevelLock();
+            loadAllOutcomesForSelection();
+        }
+
+        function loadAllOutcomesForSelection() {
+            const editId = document.getElementById('edit-table-id');
+            if (editId && editId.value) return; // Düzenleme modunda mevcut satırları ezme
             const tbody = document.getElementById('form-rows-container');
-            if (tbody) {
-                tbody.innerHTML = '';
+            const subject = document.getElementById('form-subject')?.value;
+            const grade = document.getElementById('form-grade')?.value;
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+            const matches = outcomes.filter(o => o.subject === subject && String(o.grade) === String(grade));
+            if (matches.length > 0) {
+                matches.forEach(o => addFormRow(o.unit, o.topic || '', o.text, [0, 0, 0, 0, 0]));
+            } else {
                 addFormRow();
             }
-            applyRoleLevelLock();
         }
 
         async function handleSaveTable(event) {
@@ -1477,10 +1490,11 @@
                 const outcome = tr.querySelector('.row-outcome').value.trim();
                 const scenarios = [1, 2, 3, 4, 5].map(i => parseInt(tr.querySelector(`.row-sen${i}`).value, 10) || 0);
                 const count = scenarios.reduce((a, b) => a + b, 0);
-                if (unit && outcome) rows.push({ unit, topic, outcome, scenarios, count });
+                // Sadece toplam soru sayısı 0'dan büyük olan satırları kaydet
+                if (unit && outcome && count > 0) rows.push({ unit, topic, outcome, scenarios, count });
             });
             if (rows.length === 0) {
-                showToast('En az bir geçerli kazanım satırı girmelisiniz.', 'warning');
+                showToast('Kaydetmek için en az bir satırda soru sayısı 0\'dan büyük olmalıdır.', 'warning');
                 return;
             }
 
