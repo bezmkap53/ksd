@@ -95,24 +95,26 @@
 
             <!-- Seçili Tablo Detayı -->
             <div id="public-table-detail" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4 print-sheet">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 no-print">
                     <div>
                         <h2 id="detail-title" class="text-lg font-extrabold text-[#0b2545]"></h2>
                         <p id="detail-meta" class="text-xs text-slate-500"></p>
                     </div>
-                    <div class="flex items-center gap-2 no-print">
+                    <div class="flex items-center gap-2">
                         <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0b2545] text-white hover:bg-slate-800 transition">
-                            Yazdır
+                            Yazdır / PDF
                         </button>
                         <button onclick="closePublicTableDetail()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
                             Kapat
                         </button>
                     </div>
                 </div>
+                <div id="detail-official-header" class="text-center space-y-1 py-2 text-[#0f172a]" style="font-family: 'Times New Roman', Times, serif;"></div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-xs sm:text-sm border-collapse">
+                    <table class="w-full text-xs sm:text-sm border-collapse border border-black" style="font-family: 'Times New Roman', Times, serif;">
                         <thead id="detail-thead"></thead>
                         <tbody id="detail-rows-body"></tbody>
+                        <tfoot id="detail-tfoot"></tfoot>
                     </table>
                 </div>
             </div>
@@ -1970,25 +1972,106 @@
             document.getElementById('detail-title').textContent = `${tbl.subjectName} — ${tbl.grade}. Sınıf KSDT`;
             document.getElementById('detail-meta').textContent = `${tbl.level} • ${tbl.term} • Güncelleme: ${tbl.updatedAt || ''}`;
 
+            const officialHeader = document.getElementById('detail-official-header');
             const thead = document.getElementById('detail-thead');
             const tbody = document.getElementById('detail-rows-body');
+            const tfoot = document.getElementById('detail-tfoot');
+
             const exams = getTableExams(tbl);
             const cols = getExamColumns(exams);
             const rows = sortOutcomesChronologically(tbl.rows || []);
 
-            thead.innerHTML = buildDynamicTableHeader(exams, false);
+            const termUpper = String(tbl.term || '1. Dönem 1. Yazılı')
+                .toLocaleUpperCase('tr-TR')
+                .replace(/YAZILI/g, 'ORTAK YAZILI');
+            if (officialHeader) {
+                officialHeader.innerHTML = `
+                    <div class="text-sm sm:text-base font-bold tracking-wide">2026-2027 EĞİTİM ÖĞRETİM YILI</div>
+                    <div class="text-sm sm:text-base font-bold tracking-wide">${tbl.grade}. SINIF ${escapeHtml(String(tbl.subjectName || '').toLocaleUpperCase('tr-TR'))} DERSİ</div>
+                    <div class="text-sm sm:text-base font-bold tracking-wide">${escapeHtml(termUpper)} KONU SORU DAĞILIM TABLOSU</div>
+                `;
+            }
+
+            if (exams.length === 1) {
+                thead.innerHTML = `
+                    <tr class="bg-[#e8eef7] text-black">
+                        <th class="border border-black px-3 py-2 text-center font-bold">Ünite / Tema</th>
+                        <th class="border border-black px-3 py-2 text-center font-bold">Konu</th>
+                        <th class="border border-black px-3 py-2 text-center font-bold">Öğrenme Çıktısı (Kazanım)</th>
+                        ${cols.map(c => `<th class="border border-black px-3 py-2 text-center font-bold whitespace-nowrap">Senaryo ${c.senIndex}</th>`).join('')}
+                    </tr>
+                `;
+            } else {
+                thead.innerHTML = `
+                    <tr class="bg-[#e8eef7] text-black">
+                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Ünite / Tema</th>
+                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Konu</th>
+                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Öğrenme Çıktısı (Kazanım)</th>
+                        ${exams.map(ex => `<th colspan="${ex.count}" class="border border-black px-2 py-1.5 text-center font-bold">${escapeHtml(ex.term)}</th>`).join('')}
+                    </tr>
+                    <tr class="bg-[#e8eef7] text-black">
+                        ${cols.map(c => `<th class="border border-black px-2 py-1.5 text-center font-bold whitespace-nowrap">Senaryo ${c.senIndex}</th>`).join('')}
+                    </tr>
+                `;
+            }
+
+            // Ünite ve Konu hücreleri için rowspan hesaplama
+            const unitSpans = new Array(rows.length).fill(0);
+            const topicSpans = new Array(rows.length).fill(0);
+            for (let i = 0; i < rows.length; i++) {
+                if (i === 0 || normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit)) {
+                    let span = 1;
+                    while (i + span < rows.length && normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit)) {
+                        span++;
+                    }
+                    unitSpans[i] = span;
+                }
+                if (
+                    i === 0 ||
+                    normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit) ||
+                    normalizeTr(rows[i].topic) !== normalizeTr(rows[i - 1].topic)
+                ) {
+                    let span = 1;
+                    while (
+                        i + span < rows.length &&
+                        normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit) &&
+                        normalizeTr(rows[i + span].topic) === normalizeTr(rows[i].topic)
+                    ) {
+                        span++;
+                    }
+                    topicSpans[i] = span;
+                }
+            }
+
             tbody.innerHTML = rows.length
-                ? rows.map(r => `
+                ? rows.map((r, i) => `
                     <tr>
-                        <td class="border border-slate-200 px-2.5 py-2">${escapeHtml(r.month || '')}</td>
-                        <td class="border border-slate-200 px-2.5 py-2">${escapeHtml(r.week || '')}</td>
-                        <td class="border border-slate-200 px-2.5 py-2">${escapeHtml(r.unit)}</td>
-                        <td class="border border-slate-200 px-2.5 py-2">${escapeHtml(r.topic || '')}</td>
-                        <td class="border border-slate-200 px-2.5 py-2">${escapeHtml(r.outcomeText)}</td>
-                        ${cols.map(c => `<td class="border border-slate-200 px-2 py-2 text-center">${Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0}</td>`).join('')}
+                        ${unitSpans[i] > 0 ? `<td rowspan="${unitSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.unit || '')}</td>` : ''}
+                        ${topicSpans[i] > 0 ? `<td rowspan="${topicSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.topic || '')}</td>` : ''}
+                        <td class="border border-black px-3 py-2 text-left align-middle">${escapeHtml(r.outcomeText || '')}</td>
+                        ${cols.map(c => {
+                            const val = Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0;
+                            return `<td class="border border-black px-2 py-2 text-center align-middle">${val > 0 ? val : ''}</td>`;
+                        }).join('')}
                     </tr>
                 `).join('')
-                : `<tr><td colspan="${5 + cols.length}" class="border border-slate-200 px-3 py-4 text-center text-slate-400">Bu tabloda henüz satır yok.</td></tr>`;
+                : `<tr><td colspan="${3 + cols.length}" class="border border-black px-3 py-4 text-center text-slate-500">Bu tabloda henüz satır yok.</td></tr>`;
+
+            if (tfoot) {
+                if (rows.length > 0) {
+                    tfoot.innerHTML = `
+                        <tr class="font-bold bg-white text-black">
+                            <td colspan="3" class="border border-black px-3 py-2 text-left font-bold">TOPLAM</td>
+                            ${cols.map(c => {
+                                const sum = rows.reduce((acc, r) => acc + (Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0), 0);
+                                return `<td class="border border-black px-2 py-2 text-center font-bold">${sum}</td>`;
+                            }).join('')}
+                        </tr>
+                    `;
+                } else {
+                    tfoot.innerHTML = '';
+                }
+            }
         }
 
         function closePublicTableDetail() {
