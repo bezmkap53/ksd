@@ -987,7 +987,7 @@
         }
 
         function switchAdminSubTab(tab) {
-            const isAdmin = currentUser && currentUser.role === 'admin';
+            const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
             const views = {
                 tables: document.getElementById('admin-subview-tables'),
                 subjects: document.getElementById('admin-subview-subjects'),
@@ -1014,7 +1014,12 @@
 
             if (tab === 'tables') renderAdminList();
             if (tab === 'subjects') { renderSubjectsList(); renderSubSubjectsList(); renderOutcomesList(); }
-            if (tab === 'users') renderUsersList();
+            if (tab === 'users') {
+                if (!Array.isArray(users) || users.length === 0) {
+                    users = [{ role: 'admin', username: 'admin', password: '123456' }];
+                }
+                renderUsersList();
+            }
             if (tab === 'holidays') renderHolidaysList();
         }
 
