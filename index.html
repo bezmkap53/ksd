@@ -646,6 +646,12 @@
             { id: 8, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Nisan - Haziran', week: '28-35. Hafta', unit: 'AİLE HAYATINDA PEYGAMBERİMİZ', topic: 'Eş, Baba ve Dede Olarak Peygamberimiz', outcomeText: 'PH.5.4.1. Peygamberimizin aile hayatına örnek olmasına dair analiz oluşturabilme' }
         ];
 
+        const DEFAULT_HOLIDAYS = [
+            { id: 'hol-1', month: 'Kasım', week: '9. Hafta', label: '1. Dönem Ara Tatili' },
+            { id: 'hol-2', month: 'Ocak - Şubat', week: '19-20. Hafta', label: 'Yarıyıl Tatili' },
+            { id: 'hol-3', month: 'Mart', week: '28. Hafta', label: '2. Dönem Ara Tatili' }
+        ];
+
         function deepClone(value) {
             return JSON.parse(JSON.stringify(value));
         }
@@ -672,6 +678,10 @@
         function saveTables(val) { saveStorage(STORAGE_KEYS.tables, val); }
         function saveHolidays(val) { saveStorage(STORAGE_KEYS.holidays, val); }
 
+        function normalizeTr(str) {
+            return String(str || '').trim().toLocaleLowerCase('tr-TR');
+        }
+
         let users = loadStorage(STORAGE_KEYS.users, DEFAULT_USERS);
         let subjects = normalizeSubjectsArray(loadStorage(STORAGE_KEYS.subjects, DEFAULT_SUBJECTS));
         let subSubjects = loadStorage(STORAGE_KEYS.subSubjects, []);
@@ -681,7 +691,11 @@
             saveOutcomes(outcomes);
         }
         let tables = loadStorage(STORAGE_KEYS.tables, DEFAULT_TABLES);
-        let holidays = loadStorage(STORAGE_KEYS.holidays, []);
+        let holidays = loadStorage(STORAGE_KEYS.holidays, DEFAULT_HOLIDAYS);
+        if (!Array.isArray(holidays) || holidays.length === 0) {
+            holidays = deepClone(DEFAULT_HOLIDAYS);
+            saveHolidays(holidays);
+        }
 
         let currentUser = null;
         let editingSubjectKey = null;
@@ -690,10 +704,6 @@
         let activeTableId = null;
         let previewRows = [];
         let lastPreviewContextKey = '';
-
-        function normalizeTr(str) {
-            return String(str || '').trim().toLocaleLowerCase('tr-TR');
-        }
 
         function normalizeRoleKey(role) {
             const r = normalizeTr(role);
@@ -719,6 +729,26 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                danger: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-[#0b2545] text-white border-slate-800'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('toast-enter'));
+            setTimeout(() => {
+                el.classList.remove('toast-enter');
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
         }
 
         function normalizeSubjectsArray(arr) {
@@ -783,24 +813,48 @@
             });
         }
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const palette = {
-                success: 'bg-emerald-700 text-white',
-                danger: 'bg-rose-700 text-white',
-                info: 'bg-[#0b2545] text-white'
-            };
-            const el = document.createElement('div');
-            el.className = `px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold transition-all duration-300 opacity-0 translate-y-2 ${palette[type] || palette.info}`;
-            el.textContent = message;
-            container.appendChild(el);
-            requestAnimationFrame(() => el.classList.add('toast-enter'));
-            setTimeout(() => {
-                el.classList.remove('toast-enter');
-                el.classList.add('opacity-0');
-                setTimeout(() => el.remove(), 300);
-            }, 3200);
+        function getWeekRange(weekStr) {
+            const nums = String(weekStr || '').match(/\d+/g);
+            if (!nums || nums.length === 0) return { start: 999, end: 999 };
+            const start = Number(nums[0]);
+            const end = nums.length > 1 ? Number(nums[nums.length - 1]) : start;
+            return { start, end: Math.max(start, end) };
+        }
+
+        /**
+         * Kazanım satırları ile tatil haftalarını akademik sıraya (hafta başlangıcı / ay) göre birleştirir.
+         * Tatil bir satırın hafta aralığının içinde kalıyorsa (örn. 5-10. Hafta içinde 9. Hafta)
+         * ilgili satırın hemen altına yerleştirilir.
+         */
+        function mergeRowsWithHolidays(rows) {
+            const combined = (rows || []).map((r, idx) => ({
+                ...r,
+                isHoliday: false,
+                _origIndex: idx
+            }));
+
+            const holidayEntries = (holidays || []).map(h => ({
+                isHoliday: true,
+                holidayId: h.id,
+                month: h.month || '',
+                week: h.week || '',
+                label: h.label || 'Tatil'
+            }));
+
+            const sortedAll = [...combined, ...holidayEntries].sort((a, b) => {
+                const wa = getWeekRange(a.week);
+                const wb = getWeekRange(b.week);
+                if (wa.start !== wb.start) return wa.start - wb.start;
+
+                const ma = getAcademicMonthOrder(a.month);
+                const mb = getAcademicMonthOrder(b.month);
+                if (ma !== mb) return ma - mb;
+
+                if (a.isHoliday !== b.isHoliday) return a.isHoliday ? 1 : -1;
+                return (a._origIndex ?? 0) - (b._origIndex ?? 0);
+            });
+
+            return sortedAll;
         }
 
         // =====================================================================
@@ -1452,6 +1506,310 @@
             return cols;
         }
 
+        function getTableExams(tbl) {
+            if (Array.isArray(tbl?.exams) && tbl.exams.length > 0) {
+                return tbl.exams.map(ex => ({
+                    term: String(ex.term || tbl.term || '1. Dönem 1. Yazılı').trim(),
+                    count: Math.max(1, Number(ex.count) || 1)
+                }));
+            }
+            const rows = Array.isArray(tbl?.rows) ? tbl.rows : [];
+            let maxSen = 1;
+            rows.forEach(r => {
+                for (let s = 1; s <= 10; s++) {
+                    if ((Number(r[`sen${s}`]) || Number(r[`e0_s${s}`]) || 0) > 0) {
+                        maxSen = Math.max(maxSen, s);
+                    }
+                }
+            });
+            return [{ term: String(tbl?.term || '1. Dönem 1. Yazılı').trim(), count: maxSen }];
+        }
+
+        function updatePreviewCell(rowIdx, key, val) {
+            if (!previewRows[rowIdx]) return;
+            if (key.startsWith('e') && key.includes('_s')) {
+                previewRows[rowIdx][key] = Math.max(0, Number(val) || 0);
+            } else {
+                previewRows[rowIdx][key] = String(val || '');
+            }
+        }
+
+        function addPreviewRow() {
+            previewRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
+            renderNewTablePreview();
+        }
+
+        function removePreviewRow(rowIdx) {
+            previewRows.splice(rowIdx, 1);
+            if (previewRows.length === 0) {
+                previewRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
+            }
+            renderNewTablePreview();
+        }
+
+        function handleCreateTable(e) {
+            e.preventDefault();
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+
+            let level = document.getElementById('new-tbl-level')?.value || 'Ortaokul';
+            let subjectName = String(document.getElementById('new-tbl-subject')?.value || '').trim();
+            const grade = Number(document.getElementById('new-tbl-grade')?.value) || 5;
+
+            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                level = levelLabel(userRole);
+                const uname = String(currentUser.username || '').trim();
+                const ownSubs = subSubjects
+                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
+                    .map(ss => ss.name);
+                if (!subjectName || (normalizeTr(subjectName) !== normalizeTr(uname) && !ownSubs.some(s => normalizeTr(s) === normalizeTr(subjectName)))) {
+                    subjectName = uname;
+                }
+            }
+
+            const rawExams = getSelectedExamsFromForm();
+            if (!subjectName || rawExams.length === 0) {
+                showToast('Ders ve en az bir sınav seçmelisiniz.', 'danger');
+                return;
+            }
+
+            const pruned = pruneEmptyRowsAndCols(previewRows, rawExams);
+            const finalExams = pruned.exams.length > 0 ? pruned.exams : [{ term: rawExams[0].term, count: 1 }];
+            const termSummary = finalExams.map(ex => ex.term).join(' + ');
+
+            const newTable = {
+                id: 'tbl-' + Date.now(),
+                level,
+                grade,
+                subjectName,
+                term: termSummary,
+                exams: finalExams,
+                updatedAt: new Date().toISOString().slice(0, 10),
+                rows: pruned.rows
+            };
+
+            tables.unshift(newTable);
+            saveTables(tables);
+            renderAdminTablesList();
+            renderPublicTables();
+            openTableEditor(newTable.id);
+            showToast('Yeni KSDT tablosu oluşturuldu.', 'success');
+        }
+
+        function deleteTable(id) {
+            const target = tables.find(t => String(t.id) === String(id));
+            if (!target) return;
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+            if (!isAdmin && (normalizeLevelKey(target.level) !== userRole || normalizeTr(target.subjectName) !== normalizeTr(userSubject))) {
+                showToast('Yalnızca kendi dersinize ait tabloları silebilirsiniz.', 'danger');
+                return;
+            }
+            tables = tables.filter(t => String(t.id) !== String(id));
+            if (String(activeTableId) === String(id)) closeTableEditor();
+            saveTables(tables);
+            renderAdminTablesList();
+            renderPublicTables();
+            showToast('Tablo silindi.', 'info');
+        }
+
+        function renderAdminTablesList() {
+            const container = document.getElementById('admin-tables-list');
+            const badge = document.getElementById('admin-tables-count-badge');
+            if (!container) return;
+
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+            const userSubject = String(currentUser?.username || '').trim();
+            const ownSubs = subSubjects
+                .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(userSubject))
+                .map(ss => normalizeTr(ss.name));
+
+            const visible = tables.filter(t => {
+                if (isAdmin) return true;
+                return normalizeLevelKey(t.level) === userRole &&
+                    (normalizeTr(t.subjectName) === normalizeTr(userSubject) || ownSubs.includes(normalizeTr(t.subjectName)));
+            });
+
+            if (badge) badge.textContent = `${visible.length} Tablo`;
+
+            if (!visible.length) {
+                container.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">Henüz kayıtlı tablo bulunmuyor.</p>`;
+                return;
+            }
+
+            container.innerHTML = visible.map(t => {
+                const rowCount = Array.isArray(t.rows) ? t.rows.length : 0;
+                return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition">
+                        <div class="space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">${escapeHtml(t.level)}</span>
+                                <span class="text-sm font-bold text-[#0b2545]">${escapeHtml(t.subjectName)} — ${t.grade}. Sınıf</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${rowCount} Kazanım</span>
+                            </div>
+                            <p class="text-xs text-slate-500">${escapeHtml(t.term)} • Güncelleme: ${escapeHtml(t.updatedAt || '')}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openTableEditor('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0b2545] text-white hover:bg-slate-800">Düzenle</button>
+                            <button onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openTableEditor(id) {
+            const tbl = tables.find(t => String(t.id) === String(id));
+            if (!tbl) return;
+            activeTableId = tbl.id;
+            document.getElementById('table-editor-card')?.classList.remove('hidden');
+            document.getElementById('editor-title').textContent = `${tbl.subjectName} — ${tbl.grade}. Sınıf`;
+            document.getElementById('editor-meta').textContent = `${tbl.level} • ${tbl.term}`;
+            renderEditorRows();
+        }
+
+        function closeTableEditor() {
+            activeTableId = null;
+            document.getElementById('table-editor-card')?.classList.add('hidden');
+        }
+
+        function addEditorRow() {
+            const tbl = tables.find(t => String(t.id) === String(activeTableId));
+            if (!tbl) return;
+            const month = document.getElementById('row-month')?.value.trim() || '';
+            const week = document.getElementById('row-week')?.value.trim() || '';
+            const unit = document.getElementById('row-unit')?.value.trim() || '';
+            const topic = document.getElementById('row-topic')?.value.trim() || '';
+            const outcomeText = document.getElementById('row-outcome')?.value.trim() || '';
+            if (!unit || !outcomeText) {
+                showToast('Ünite ve kazanım metni giriniz.', 'danger');
+                return;
+            }
+            tbl.rows = tbl.rows || [];
+            tbl.rows.push({ month, week, unit, topic, outcomeText, e0_s1: 1 });
+            if (document.getElementById('row-month')) document.getElementById('row-month').value = '';
+            if (document.getElementById('row-week')) document.getElementById('row-week').value = '';
+            document.getElementById('row-unit').value = '';
+            document.getElementById('row-topic').value = '';
+            document.getElementById('row-outcome').value = '';
+            renderEditorRows();
+        }
+
+        function removeEditorRow(idx) {
+            const tbl = tables.find(t => String(t.id) === String(activeTableId));
+            if (!tbl || !Array.isArray(tbl.rows)) return;
+            tbl.rows.splice(idx, 1);
+            renderEditorRows();
+        }
+
+        function updateRowSen(idx, key, val) {
+            const tbl = tables.find(t => String(t.id) === String(activeTableId));
+            if (!tbl || !tbl.rows[idx]) return;
+            tbl.rows[idx][key] = Math.max(0, Number(val) || 0);
+        }
+
+        function saveActiveTable() {
+            const tbl = tables.find(t => String(t.id) === String(activeTableId));
+            if (!tbl) return;
+            const exams = getTableExams(tbl);
+            const pruned = pruneEmptyRowsAndCols(tbl.rows || [], exams);
+            if (pruned.exams.length > 0) {
+                tbl.exams = pruned.exams;
+                tbl.term = pruned.exams.map(ex => ex.term).join(' + ');
+            }
+            tbl.rows = pruned.rows;
+            tbl.updatedAt = new Date().toISOString().slice(0, 10);
+            saveTables(tables);
+            renderAdminTablesList();
+            renderPublicTables();
+            renderEditorRows();
+            showToast('Tablo kaydedildi (boş satır/sütunlar temizlendi).', 'success');
+        }
+
+        function resetUserForm() {
+            editingUserKey = null;
+            document.getElementById('new-user-role').value = 'ortaokul';
+            document.getElementById('new-user-name').value = '';
+            document.getElementById('new-user-pass').value = '123456';
+            document.getElementById('user-submit-btn').textContent = '+ Ekle';
+            document.getElementById('user-cancel-btn')?.classList.add('hidden');
+        }
+
+        function editUser(role, username) {
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
+            const r = normalizeRoleKey(role);
+            const found = users.find(u => normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username));
+            if (!found) return;
+            editingUserKey = `${r}::${normalizeTr(username)}`;
+            document.getElementById('new-user-role').value = r;
+            document.getElementById('new-user-name').value = found.username;
+            document.getElementById('new-user-pass').value = found.password;
+            document.getElementById('user-submit-btn').textContent = 'Güncelle';
+            document.getElementById('user-cancel-btn')?.classList.remove('hidden');
+        }
+
+        function handleAddUser(e) {
+            e.preventDefault();
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
+            const role = normalizeRoleKey(document.getElementById('new-user-role')?.value);
+            const username = String(document.getElementById('new-user-name')?.value || '').trim();
+            const password = String(document.getElementById('new-user-pass')?.value || '').trim();
+            if (!username || !password) return;
+
+            if (editingUserKey) {
+                const idx = users.findIndex(u => `${normalizeRoleKey(u.role)}::${normalizeTr(u.username)}` === editingUserKey);
+                if (idx !== -1) users[idx] = { role, username, password };
+            } else {
+                if (users.some(u => normalizeRoleKey(u.role) === role && normalizeTr(u.username) === normalizeTr(username))) {
+                    showToast('Bu rol ve kullanıcı adı zaten kayıtlı.', 'danger');
+                    return;
+                }
+                users.push({ role, username, password });
+            }
+            saveUsers(users);
+            resetUserForm();
+            renderUsersList();
+            populateLoginUsers();
+            showToast('Kullanıcı kaydedildi.', 'success');
+        }
+
+        function deleteUser(role, username) {
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
+            const r = normalizeRoleKey(role);
+            if (r === 'admin' && normalizeTr(username) === 'admin') {
+                showToast('Varsayılan yönetici silinemez.', 'danger');
+                return;
+            }
+            users = users.filter(u => !(normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username)));
+            saveUsers(users);
+            renderUsersList();
+            populateLoginUsers();
+            showToast('Kullanıcı silindi.', 'info');
+        }
+
+        function renderUsersList() {
+            const container = document.getElementById('users-list-container');
+            if (!container) return;
+            container.innerHTML = users.map(u => {
+                const r = normalizeRoleKey(u.role);
+                const isDefaultAdmin = r === 'admin' && normalizeTr(u.username) === 'admin';
+                return `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-sm font-bold text-slate-800">${escapeHtml(u.username)}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">${escapeHtml(r)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="editUser('${r}', '${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100">Düzenle</button>
+                            ${isDefaultAdmin ? '' : `<button onclick="deleteUser('${r}', '${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
         function pruneEmptyRowsAndCols(rows, exams) {
             const cols = getExamColumns(exams);
             const nonEmptyRows = (rows || []).filter(r => cols.some(c => (Number(r[c.key]) || 0) > 0));
@@ -1549,227 +1907,39 @@
 
             if (badge) badge.textContent = `${previewRows.length} Satır • ${cols.length} Senaryo Sütunu`;
             thead.innerHTML = buildDynamicTableHeader(exams, true);
-            tbody.innerHTML = previewRows.map((r, ri) => `
-                <tr>
-                    <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.month)}" placeholder="Ay" onchange="updatePreviewCell(${ri}, 'month', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
-                    <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.week)}" placeholder="Hafta" onchange="updatePreviewCell(${ri}, 'week', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
-                    <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.unit)}" placeholder="Ünite" onchange="updatePreviewCell(${ri}, 'unit', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
-                    <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.topic)}" placeholder="Konu" onchange="updatePreviewCell(${ri}, 'topic', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
-                    <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.outcomeText)}" placeholder="Kazanım metni" onchange="updatePreviewCell(${ri}, 'outcomeText', this.value)" class="w-56 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
-                    ${cols.map(c => `
-                        <td class="border border-slate-200 p-1 text-center">
-                            <input type="number" min="0" value="${Number(r[c.key]) || 0}" onchange="updatePreviewCell(${ri}, '${c.key}', this.value)" class="w-12 rounded border border-slate-200 px-1 py-1 text-center text-xs" />
-                        </td>
-                    `).join('')}
-                    <td class="border border-slate-200 p-1 text-center">
-                        <button type="button" onclick="removePreviewRow(${ri})" class="text-rose-600 font-bold px-2">✕</button>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        function updatePreviewCell(idx, key, val) {
-            if (!previewRows[idx]) return;
-            previewRows[idx][key] = key.startsWith('e') ? Math.max(0, Number(val) || 0) : String(val || '');
-        }
-
-        function addPreviewRow() {
-            previewRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
-            renderNewTablePreview();
-        }
-
-        function removePreviewRow(idx) {
-            previewRows.splice(idx, 1);
-            if (!previewRows.length) previewRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
-            renderNewTablePreview();
-        }
-
-        // =====================================================================
-        // TABLO OLUŞTURMA / DÜZENLEME / SİLME
-        // =====================================================================
-        function handleCreateTable(e) {
-            e.preventDefault();
-            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            const userRole = normalizeRoleKey(currentUser?.role);
-            let level = document.getElementById('new-tbl-level')?.value || 'Ortaokul';
-            let subjectName = String(document.getElementById('new-tbl-subject')?.value || '').trim();
-            const grade = Number(document.getElementById('new-tbl-grade')?.value) || 5;
-            const exams = getSelectedExamsFromForm();
-
-            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
-                level = levelLabel(userRole);
-                const uname = String(currentUser.username || '').trim();
-                const ownSubs = subSubjects
-                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
-                    .map(ss => ss.name);
-                if (!subjectName || (normalizeTr(subjectName) !== normalizeTr(uname) && !ownSubs.some(s => normalizeTr(s) === normalizeTr(subjectName)))) {
-                    subjectName = uname;
+            const displayRows = mergeRowsWithHolidays(previewRows);
+            tbody.innerHTML = displayRows.map(item => {
+                if (item.isHoliday) {
+                    return `
+                        <tr class="bg-amber-50 text-amber-900 font-bold">
+                            <td class="border border-amber-200 px-2 py-2 whitespace-nowrap">${escapeHtml(item.month)}</td>
+                            <td class="border border-amber-200 px-2 py-2 whitespace-nowrap">${escapeHtml(item.week)}</td>
+                            <td colspan="${4 + cols.length}" class="border border-amber-200 px-3 py-2 text-center tracking-wide">
+                                📅 ${escapeHtml(item.label)}
+                            </td>
+                        </tr>
+                    `;
                 }
-            }
-
-            if (!subjectName || exams.length === 0) {
-                showToast('Ders ve en az bir sınav seçilmelidir.', 'danger');
-                return;
-            }
-
-            const pruned = pruneEmptyRowsAndCols(previewRows, exams);
-            if (pruned.rows.length === 0) {
-                showToast('Kaydedilecek dolu satır veya sütun bulunamadı. En az bir senaryoya soru sayısı girin.', 'danger');
-                return;
-            }
-            pruned.rows = sortOutcomesChronologically(pruned.rows);
-
-            const newTable = {
-                id: 'tbl-' + Date.now(),
-                level,
-                grade,
-                subjectName,
-                term: pruned.exams.map(x => x.term).join(' + '),
-                exams: pruned.exams,
-                updatedAt: new Date().toISOString().slice(0, 10),
-                rows: pruned.rows
-            };
-            tables.unshift(newTable);
-            saveTables(tables);
-            renderAdminTablesList();
-            renderPublicTables();
-            openTableEditor(newTable.id);
-            showToast('Yeni tablo oluşturuldu (boş satır ve sütunlar temizlendi).', 'success');
-        }
-
-        function deleteTable(id) {
-            const target = tables.find(t => String(t.id) === String(id));
-            if (!target) return;
-            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            const userRole = normalizeRoleKey(currentUser?.role);
-            const userSubject = String(currentUser?.username || '').trim();
-            if (!isAdmin && (normalizeLevelKey(target.level) !== userRole || normalizeTr(target.subjectName) !== normalizeTr(userSubject))) {
-                showToast('Yalnızca kendi dersinize ait tabloları silebilirsiniz.', 'danger');
-                return;
-            }
-            tables = tables.filter(t => String(t.id) !== String(id));
-            if (String(activeTableId) === String(id)) closeTableEditor();
-            saveTables(tables);
-            renderAdminTablesList();
-            renderPublicTables();
-            showToast('Tablo silindi.', 'info');
-        }
-
-        function renderAdminTablesList() {
-            const container = document.getElementById('admin-tables-list');
-            const badge = document.getElementById('admin-tables-count-badge');
-            if (!container) return;
-            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            const userRole = normalizeRoleKey(currentUser?.role);
-            const userSubject = String(currentUser?.username || '').trim();
-            const ownSubs = subSubjects
-                .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(userSubject))
-                .map(ss => normalizeTr(ss.name));
-
-            const visible = tables.filter(t => {
-                if (isAdmin) return true;
-                return normalizeLevelKey(t.level) === userRole &&
-                    (normalizeTr(t.subjectName) === normalizeTr(userSubject) || ownSubs.includes(normalizeTr(t.subjectName)));
-            });
-
-            if (badge) badge.textContent = `${visible.length} Tablo`;
-            if (!visible.length) {
-                container.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">Henüz kayıtlı tablo bulunmuyor.</p>`;
-                return;
-            }
-
-            container.innerHTML = visible.map(t => `
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition">
-                    <div class="space-y-0.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">${escapeHtml(t.level)}</span>
-                            <span class="text-sm font-bold text-[#0b2545]">${escapeHtml(t.subjectName)} — ${t.grade}. Sınıf</span>
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${(t.rows || []).length} Kazanım</span>
-                        </div>
-                        <p class="text-xs text-slate-500">${escapeHtml(t.term)} • Güncelleme: ${escapeHtml(t.updatedAt || '')}</p>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="openTableEditor('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0b2545] text-white hover:bg-slate-800">Düzenle</button>
-                        <button onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function getTableExams(tbl) {
-            if (Array.isArray(tbl?.exams) && tbl.exams.length > 0) return tbl.exams;
-            return [{ term: tbl?.term || '1. Dönem 1. Yazılı', count: 5 }];
-        }
-
-        function openTableEditor(id) {
-            const tbl = tables.find(t => String(t.id) === String(id));
-            if (!tbl) return;
-            activeTableId = tbl.id;
-            document.getElementById('table-editor-card')?.classList.remove('hidden');
-            document.getElementById('editor-title').textContent = `${tbl.subjectName} — ${tbl.grade}. Sınıf`;
-            document.getElementById('editor-meta').textContent = `${tbl.level} • ${tbl.term}`;
-            renderEditorRows();
-        }
-
-        function closeTableEditor() {
-            activeTableId = null;
-            document.getElementById('table-editor-card')?.classList.add('hidden');
-        }
-
-        function addEditorRow() {
-            const tbl = tables.find(t => String(t.id) === String(activeTableId));
-            if (!tbl) return;
-            const month = document.getElementById('row-month').value.trim();
-            const week = document.getElementById('row-week').value.trim();
-            const unit = document.getElementById('row-unit').value.trim();
-            const topic = document.getElementById('row-topic').value.trim();
-            const outcomeText = document.getElementById('row-outcome').value.trim();
-            if (!unit || !outcomeText) {
-                showToast('Ünite ve kazanım metni giriniz.', 'danger');
-                return;
-            }
-            tbl.rows = tbl.rows || [];
-            tbl.rows.push({ month, week, unit, topic, outcomeText });
-            tbl.rows = sortOutcomesChronologically(tbl.rows);
-            document.getElementById('row-month').value = '';
-            document.getElementById('row-week').value = '';
-            document.getElementById('row-unit').value = '';
-            document.getElementById('row-topic').value = '';
-            document.getElementById('row-outcome').value = '';
-            renderEditorRows();
-        }
-
-        function removeEditorRow(idx) {
-            const tbl = tables.find(t => String(t.id) === String(activeTableId));
-            if (!tbl) return;
-            tbl.rows.splice(idx, 1);
-            renderEditorRows();
-        }
-
-        function updateRowSen(idx, key, val) {
-            const tbl = tables.find(t => String(t.id) === String(activeTableId));
-            if (!tbl || !tbl.rows[idx]) return;
-            tbl.rows[idx][key] = Math.max(0, Number(val) || 0);
-        }
-
-        function saveActiveTable() {
-            const tbl = tables.find(t => String(t.id) === String(activeTableId));
-            if (!tbl) return;
-            const exams = getTableExams(tbl);
-            const pruned = pruneEmptyRowsAndCols(tbl.rows || [], exams);
-            if (pruned.rows.length === 0) {
-                showToast('Kaydedilecek dolu satır bulunamadı.', 'danger');
-                return;
-            }
-            tbl.rows = sortOutcomesChronologically(pruned.rows);
-            tbl.exams = pruned.exams;
-            tbl.term = pruned.exams.map(x => x.term).join(' + ');
-            tbl.updatedAt = new Date().toISOString().slice(0, 10);
-            saveTables(tables);
-            renderEditorRows();
-            renderAdminTablesList();
-            renderPublicTables();
-            showToast('Tablo kaydedildi.', 'success');
+                const r = item;
+                const ri = item._origIndex;
+                return `
+                    <tr>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.month)}" placeholder="Ay" onchange="updatePreviewCell(${ri}, 'month', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.week)}" placeholder="Hafta" onchange="updatePreviewCell(${ri}, 'week', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.unit)}" placeholder="Ünite" onchange="updatePreviewCell(${ri}, 'unit', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.topic)}" placeholder="Konu" onchange="updatePreviewCell(${ri}, 'topic', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.outcomeText)}" placeholder="Kazanım metni" onchange="updatePreviewCell(${ri}, 'outcomeText', this.value)" class="w-56 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        ${cols.map(c => `
+                            <td class="border border-slate-200 p-1 text-center">
+                                <input type="number" min="0" value="${Number(r[c.key]) || 0}" onchange="updatePreviewCell(${ri}, '${c.key}', this.value)" class="w-12 rounded border border-slate-200 px-1 py-1 text-center text-xs" />
+                            </td>
+                        `).join('')}
+                        <td class="border border-slate-200 p-1 text-center">
+                            <button type="button" onclick="removePreviewRow(${ri})" class="text-rose-600 font-bold px-2">✕</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function renderEditorRows() {
@@ -1783,105 +1953,37 @@
             thead.innerHTML = buildDynamicTableHeader(exams, true);
 
             const rows = tbl.rows || [];
-            tbody.innerHTML = rows.map((r, i) => `
-                <tr>
-                    <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.month || '')}</td>
-                    <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.week || '')}</td>
-                    <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.unit)}</td>
-                    <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.topic || '')}</td>
-                    <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.outcomeText)}</td>
-                    ${cols.map(c => `
-                        <td class="border border-slate-200 px-1 py-1 text-center">
-                            <input type="number" min="0" value="${Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0}" onchange="updateRowSen(${i}, '${c.key}', this.value)" class="w-12 rounded border border-slate-300 px-1 py-0.5 text-center" />
-                        </td>
-                    `).join('')}
-                    <td class="border border-slate-200 px-2 py-1 text-center">
-                        <button onclick="removeEditorRow(${i})" class="text-rose-600 font-bold">✕</button>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        // =====================================================================
-        // KULLANICI & TATİL HAFTALARI
-        // =====================================================================
-        function resetUserForm() {
-            editingUserKey = null;
-            document.getElementById('new-user-role').value = 'ortaokul';
-            document.getElementById('new-user-name').value = '';
-            document.getElementById('new-user-pass').value = '123456';
-            document.getElementById('user-submit-btn').textContent = '+ Ekle';
-            document.getElementById('user-cancel-btn')?.classList.add('hidden');
-        }
-
-        function editUser(role, username) {
-            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
-            const r = normalizeRoleKey(role);
-            const found = users.find(u => normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username));
-            if (!found) return;
-            editingUserKey = `${r}::${normalizeTr(username)}`;
-            document.getElementById('new-user-role').value = r;
-            document.getElementById('new-user-name').value = found.username;
-            document.getElementById('new-user-pass').value = found.password;
-            document.getElementById('user-submit-btn').textContent = 'Güncelle';
-            document.getElementById('user-cancel-btn')?.classList.remove('hidden');
-        }
-
-        function handleAddUser(e) {
-            e.preventDefault();
-            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
-            const role = normalizeRoleKey(document.getElementById('new-user-role')?.value);
-            const username = String(document.getElementById('new-user-name')?.value || '').trim();
-            const password = String(document.getElementById('new-user-pass')?.value || '').trim();
-            if (!username || !password) return;
-            if (editingUserKey) {
-                const idx = users.findIndex(u => `${normalizeRoleKey(u.role)}::${normalizeTr(u.username)}` === editingUserKey);
-                if (idx !== -1) users[idx] = { role, username, password };
-            } else {
-                if (users.some(u => normalizeRoleKey(u.role) === role && normalizeTr(u.username) === normalizeTr(username))) {
-                    showToast('Bu rol ve kullanıcı adı zaten kayıtlı.', 'danger');
-                    return;
+            const displayRows = mergeRowsWithHolidays(rows);
+            tbody.innerHTML = displayRows.map(item => {
+                if (item.isHoliday) {
+                    return `
+                        <tr class="bg-amber-50 text-amber-900 font-bold">
+                            <td class="border border-amber-200 px-2 py-1.5 whitespace-nowrap">${escapeHtml(item.month)}</td>
+                            <td class="border border-amber-200 px-2 py-1.5 whitespace-nowrap">${escapeHtml(item.week)}</td>
+                            <td colspan="${4 + cols.length}" class="border border-amber-200 px-3 py-1.5 text-center tracking-wide">
+                                📅 ${escapeHtml(item.label)}
+                            </td>
+                        </tr>
+                    `;
                 }
-                users.push({ role, username, password });
-            }
-            saveUsers(users);
-            resetUserForm();
-            renderUsersList();
-            populateLoginUsers();
-            showToast('Kullanıcı kaydedildi.', 'success');
-        }
-
-        function deleteUser(role, username) {
-            if (normalizeRoleKey(currentUser?.role) !== 'admin') return;
-            const r = normalizeRoleKey(role);
-            if (r === 'admin' && normalizeTr(username) === 'admin') {
-                showToast('Varsayılan yönetici silinemez.', 'danger');
-                return;
-            }
-            users = users.filter(u => !(normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username)));
-            saveUsers(users);
-            renderUsersList();
-            populateLoginUsers();
-            showToast('Kullanıcı silindi.', 'info');
-        }
-
-        function renderUsersList() {
-            const container = document.getElementById('users-list-container');
-            if (!container) return;
-            container.innerHTML = users.map(u => {
-                const r = normalizeRoleKey(u.role);
-                const isDefaultAdmin = r === 'admin' && normalizeTr(u.username) === 'admin';
+                const r = item;
+                const i = item._origIndex;
                 return `
-                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-sm font-bold text-slate-800">${escapeHtml(u.username)}</span>
-                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">${escapeHtml(r)}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="editUser('${r}', '${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100">Düzenle</button>
-                            ${isDefaultAdmin ? '' : `<button onclick="deleteUser('${r}', '${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>`}
-                        </div>
-                    </div>
+                    <tr>
+                        <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.month || '')}</td>
+                        <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.week || '')}</td>
+                        <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.unit)}</td>
+                        <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.topic || '')}</td>
+                        <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(r.outcomeText)}</td>
+                        ${cols.map(c => `
+                            <td class="border border-slate-200 px-1 py-1 text-center">
+                                <input type="number" min="0" value="${Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0}" onchange="updateRowSen(${i}, '${c.key}', this.value)" class="w-12 rounded border border-slate-300 px-1 py-0.5 text-center" />
+                            </td>
+                        `).join('')}
+                        <td class="border border-slate-200 px-2 py-1 text-center">
+                            <button onclick="removeEditorRow(${i})" class="text-rose-600 font-bold">✕</button>
+                        </td>
+                    </tr>
                 `;
             }).join('');
         }
@@ -1899,6 +2001,8 @@
             document.getElementById('holiday-week').value = '';
             document.getElementById('holiday-label').value = '';
             renderHolidaysList();
+            renderNewTablePreview();
+            if (activeTableId) renderEditorRows();
             showToast('Tatil haftası eklendi.', 'success');
         }
 
@@ -1907,6 +2011,8 @@
             holidays = holidays.filter(h => String(h.id) !== String(id));
             saveHolidays(holidays);
             renderHolidaysList();
+            renderNewTablePreview();
+            if (activeTableId) renderEditorRows();
             showToast('Tatil haftası silindi.', 'info');
         }
 
@@ -2119,6 +2225,54 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            Object.assign(window, {
+                switchView,
+                syncAllFromSupabase,
+                populateLoginUsers,
+                handleLogin,
+                handleLogout,
+                switchAdminSubTab,
+                populateSubjectSelects,
+                populateSubSubjectParentSelect,
+                resetSubjectForm,
+                editSubject,
+                handleAddSubject,
+                deleteSubject,
+                renderSubjectsList,
+                handleAddSubSubject,
+                deleteSubSubject,
+                populateOutcomeSubjectSelects,
+                resetOutcomeForm,
+                editOutcome,
+                handleAddOutcome,
+                deleteOutcome,
+                renderOutcomesList,
+                updateOptionalExamRows,
+                renderNewTablePreview,
+                updatePreviewCell,
+                addPreviewRow,
+                removePreviewRow,
+                handleCreateTable,
+                deleteTable,
+                renderAdminTablesList,
+                openTableEditor,
+                closeTableEditor,
+                addEditorRow,
+                removeEditorRow,
+                updateRowSen,
+                saveActiveTable,
+                resetUserForm,
+                editUser,
+                handleAddUser,
+                deleteUser,
+                renderUsersList,
+                handleAddHoliday,
+                deleteHoliday,
+                renderHolidaysList,
+                renderPublicTables,
+                openPublicTableDetail,
+                closePublicTableDetail
+            });
             populateLoginUsers();
             populateSubjectSelects();
             updateOptionalExamRows();
