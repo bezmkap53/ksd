@@ -729,7 +729,7 @@
                     supabaseClient.from('users').select('id, role, username, password').order('id'),
                     supabaseClient.from('subjects').select('id, name').order('id'),
                     supabaseClient.from('sub_subjects').select('id, parent_subject_id, name').order('id'),
-                    supabaseClient.from('outcomes').select('id, subject_name, grade, unit, topic, outcome_text, month, week').order('id', { ascending: false }),
+                    supabaseClient.from('outcomes').select('*').order('id', { ascending: false }),
                     supabaseClient.from('ksdt_tables').select('id, external_id, level, grade, subject_name, term, updated_at').order('id', { ascending: false }),
                     supabaseClient.from('ksdt_table_rows').select('id, table_id, sort_order, unit, topic, outcome_text, sen1, sen2, sen3, sen4, sen5').order('sort_order')
                 ]);
@@ -758,19 +758,21 @@
                 }
 
                 if (!oRes.error && Array.isArray(oRes.data)) {
+                    console.log('Supabase outcomes gelen veri sayısı:', oRes.data.length, oRes.data);
                     outcomes = oRes.data.map(o => ({
                         id: String(o.id),
                         dbId: o.id,
-                        subject: o.subject_name,
-                        grade: String(o.grade),
-                        unit: o.unit,
+                        subject: o.subject_name || '',
+                        grade: String(o.grade || '5'),
+                        unit: o.unit || '',
                         topic: o.topic || '',
-                        text: o.outcome_text,
+                        text: o.outcome_text || '',
                         month: o.month || '',
                         week: o.week || ''
                     }));
                     saveOutcomes();
                 } else if (oRes.error) {
+                    console.error('Supabase outcomes hatası:', oRes.error);
                     showToast('Kazanımlar yüklenemedi: ' + oRes.error.message, 'danger');
                 }
 
@@ -882,6 +884,7 @@
                 newTableBtn.classList.add('hidden');
                 renderSubjectsList();
                 renderOutcomesList();
+                syncAllFromSupabase(false);
             } else {
                 tablesView.classList.remove('hidden');
                 tablesBtn.className = activeCls;
@@ -1284,18 +1287,19 @@
             const badge = document.getElementById('outcomes-total-badge');
             if (!container || !badge) return;
 
-            const allowed = getAllowedSubjectsForUser().map(normalizeTr);
             const isAdmin = currentUser && currentUser.role === 'admin';
+            const allowed = getAllowedSubjectsForUser().map(normalizeTr);
             const visible = isAdmin
                 ? outcomes
                 : outcomes.filter(o => {
                     const subj = normalizeTr(o.subject);
-                    return allowed.includes(subj) || allowed.some(a => subj.startsWith(a) || a.startsWith(subj));
+                    if (!subj) return false;
+                    return allowed.includes(subj) || allowed.some(a => subj.includes(a) || a.includes(subj));
                 });
             badge.textContent = `${visible.length} Kazanım`;
 
             if (visible.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı kazanım bulunmuyor. Yukarıdaki formdan ekleyebilirsiniz.</div>`;
+                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı kazanım bulunmuyor (Toplam havuz: ${outcomes.length}). Yukarıdaki formdan ekleyebilirsiniz.</div>`;
                 return;
             }
             container.innerHTML = visible.map(o => `
