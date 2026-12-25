@@ -842,13 +842,14 @@
             }));
 
             const sortedAll = [...combined, ...holidayEntries].sort((a, b) => {
-                const wa = getWeekRange(a.week);
-                const wb = getWeekRange(b.week);
-                if (wa.start !== wb.start) return wa.start - wb.start;
-
                 const ma = getAcademicMonthOrder(a.month);
                 const mb = getAcademicMonthOrder(b.month);
                 if (ma !== mb) return ma - mb;
+
+                const wa = getWeekRange(a.week);
+                const wb = getWeekRange(b.week);
+                if (wa.start !== wb.start) return wa.start - wb.start;
+                if (wa.end !== wb.end) return wa.end - wb.end;
 
                 if (a.isHoliday !== b.isHoliday) return a.isHoliday ? 1 : -1;
                 return (a._origIndex ?? 0) - (b._origIndex ?? 0);
