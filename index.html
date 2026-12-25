@@ -1293,57 +1293,20 @@
                     }
 
                     if (supabaseClient) {
-                        const stillHasOldName = subjects.some(s =>
-                            normalizeTr(s.name) === normalizeTr(oldName) &&
-                            !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
-                        );
-                        if (!stillHasOldName && oldName !== name) {
-                            const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
-                            if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
-                        } else if (stillHasOldName && oldName !== name) {
-                            const { error } = await supabaseClient.from('subjects').upsert([{ name }], { onConflict: 'name' });
-                            if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                    try {
+                        const { data: existingRows, error: selErr } = await supabaseClient
+                            .from('subjects')
+                            .select('id, name')
+                            .ilike('name', name);
+                        const existingDb = !selErr && Array.isArray(existingRows) && existingRows.some(r => normalizeTr(r.name) === normalizeTr(name));
+                        if (!existingDb) {
+                            const { error } = await supabaseClient.from('subjects').insert([{ name }]);
+                            if (error && !/duplicate key|unique constraint/i.test(error.message || '')) {
+                                showToast('Supabase ders kaydı uyarısı: ' + error.message, 'warning');
+                            }
                         }
-                    }
-
-                    subjects = subjects.map(s =>
-                        (normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
-                            ? { name, level: levelValue }
-                            : s
-                    );
-                    if (oldName !== name) {
-                        const stillUsed = subjects.some(s => normalizeTr(s.name) === normalizeTr(oldName));
-                        if (!stillUsed) {
-                            subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
-                        }
-                    }
-                    saveSubjects();
-                    saveSubSubjects();
-                    populateSubjectSelects();
-                    renderSubjectsList();
-                    renderSubSubjectsList();
-                    resetSubjectForm();
-                    showToast(`"${name}" (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) olarak güncellendi.`, 'success');
-                    return;
-                }
-
-                if (findSubjectEntry(name, levelValue)) {
-                    showToast('Bu ders seçilen kademede zaten kayıtlı.', 'warning');
-                    return;
-                }
-
-                if (supabaseClient) {
-                    const { data: existingRows } = await supabaseClient
-                        .from('subjects')
-                        .select('id, name')
-                        .ilike('name', name);
-                    const existingDb = Array.isArray(existingRows) && existingRows.some(r => normalizeTr(r.name) === normalizeTr(name));
-                    if (!existingDb) {
-                        const { error } = await supabaseClient.from('subjects').insert([{ name }]);
-                        if (error && !/duplicate key|unique constraint/i.test(error.message || '')) {
-                            showToast('Ders eklenemedi: ' + error.message, 'danger');
-                            return;
-                        }
+                    } catch (sbErr) {
+                        console.warn('Supabase subjects insert hatası:', sbErr);
                     }
                 }
 
@@ -1351,20 +1314,31 @@
                 const existsUser = users.some(u => normalizeRoleKey(u.role) === levelValue && normalizeTr(u.username) === normalizeTr(name));
                 if (!existsUser) {
                     const defaultPass = '123456';
+                    let createdUser = null;
                     if (supabaseClient) {
-                        const { data: uData, error: uErr } = await supabaseClient
-                            .from('users')
-                            .upsert([{ role: levelValue, username: name, password: defaultPass }], { onConflict: 'role,username' })
-                            .select('*')
-                            .maybeSingle();
-                        if (!uErr && uData) {
-                            users.push({ id: uData.id, role: uData.role, username: uData.username, password: uData.password });
-                        } else {
-                            users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                        try {
+                            const { data: uData, error: uErr } = await supabaseClient
+                                .from('users')
+                                .upsert([{ role: levelValue, username: name, password: defaultPass }], { onConflict: 'role,username' })
+                                .select('*')
+                                .maybeSingle();
+                            if (!uErr && uData) {
+                                createdUser = { id: uData.id, role: uData.role, username: uData.username, password: uData.password };
+                            } else if (uErr) {
+                                const { data: insData } = await supabaseClient
+                                    .from('users')
+                                    .insert([{ role: levelValue, username: name, password: defaultPass }])
+                                    .select('*')
+                                    .maybeSingle();
+                                if (insData) {
+                                    createdUser = { id: insData.id, role: insData.role, username: insData.username, password: insData.password };
+                                }
+                            }
+                        } catch (uCatchErr) {
+                            console.warn('Supabase users ekleme hatası:', uCatchErr);
                         }
-                    } else {
-                        users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
                     }
+                    users.push(createdUser || { id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
                     saveUsers();
                     populateLoginUsers();
                     renderUsersList();
