@@ -1023,23 +1023,6 @@
                 </div>`;
             }).join('');
         }
-            saveUsers();
-            populateLoginUsers();
-            renderUsersList();
-            document.getElementById('new-user-name').value = '';
-            document.getElementById('new-user-pass').value = '';
-            showToast('Kullanıcı eklendi.', 'success');
-        }
-
-        function renderUsersList() {
-            const el = document.getElementById('users-list-container');
-            if (!el) return;
-            el.innerHTML = users.map(u => `
-                <div class="p-3.5 flex items-center justify-between">
-                    <span class="text-sm font-bold text-meb-navy">${escapeHtml(u.username)}</span>
-                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(u.role)}</span>
-                </div>`).join('');
-        }
 
         async function handleAddHoliday(e) {
             e.preventDefault();
