@@ -559,6 +559,14 @@
             return 'ortaokul';
         }
 
+        function normalizeRoleKey(role) {
+            const v = String(role || '').trim().toLocaleLowerCase('tr-TR');
+            if (v === 'admin' || v === 'yönetici' || v === 'yonetici') return 'admin';
+            if (v === 'ortaogretim' || v === 'ortaöğretim') return 'ortaogretim';
+            if (v === 'ortaokul') return 'ortaokul';
+            return v;
+        }
+
         function normalizeSubjectsArray(list) {
             if (!Array.isArray(list)) return [];
             return list
@@ -922,9 +930,38 @@
             const roleEl = document.getElementById('login-role');
             const userEl = document.getElementById('login-username');
             if (!roleEl || !userEl) return;
-            const role = roleEl.value;
-            const filtered = users.filter(u => u.role === role);
-            userEl.innerHTML = filtered.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}</option>`).join('');
+
+            const role = normalizeRoleKey(roleEl.value);
+            const previousValue = userEl.value;
+
+            if (!Array.isArray(users) || users.length === 0) {
+                users = [{ role: 'admin', username: 'admin', password: '123456' }];
+            }
+
+            let filtered = users.filter(u => normalizeRoleKey(u.role) === role && String(u.username || '').trim() !== '');
+
+            // Admin seçiliyse ve hiç admin kaydı yoksa varsayılan admin'i göster
+            if (role === 'admin' && filtered.length === 0) {
+                filtered = [{ role: 'admin', username: 'admin', password: '123456' }];
+            }
+
+            // Tekrarlayan kullanıcı adlarını temizle
+            const uniqueNames = Array.from(new Set(filtered.map(u => String(u.username).trim())));
+
+            if (uniqueNames.length === 0) {
+                userEl.innerHTML = `<option value="">Bu rolde kullanıcı bulunmuyor</option>`;
+                userEl.disabled = true;
+                return;
+            }
+
+            userEl.disabled = false;
+            userEl.innerHTML = uniqueNames
+                .map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+                .join('');
+
+            if (previousValue && uniqueNames.includes(previousValue)) {
+                userEl.value = previousValue;
+            }
         }
 
         function populateSubjectSelects() {
@@ -965,16 +1002,26 @@
 
         function handleLogin(e) {
             e.preventDefault();
-            const role = document.getElementById('login-role').value;
-            const username = document.getElementById('login-username').value;
+            const role = normalizeRoleKey(document.getElementById('login-role').value);
+            const username = (document.getElementById('login-username').value || '').trim();
             const password = document.getElementById('login-password').value;
-            const found = users.find(u => u.role === role && u.username === username && u.password === password);
+
+            if (!username) {
+                showToast('Lütfen bir kullanıcı seçin.', 'warning');
+                return;
+            }
+
+            const found = users.find(u =>
+                normalizeRoleKey(u.role) === role &&
+                normalizeTr(u.username) === normalizeTr(username) &&
+                String(u.password) === String(password)
+            );
             if (!found) {
                 showToast('Kullanıcı adı veya şifre hatalı!', 'danger');
                 return;
             }
-            currentUser = found;
-            sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(found));
+            currentUser = { ...found, role: normalizeRoleKey(found.role) };
+            sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
             updateAuthUI();
             showToast(`Hoş geldiniz, ${found.username}.`, 'success');
         }
