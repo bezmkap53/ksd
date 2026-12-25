@@ -682,6 +682,12 @@
         }
 
         function switchAdminSubTab(tab) {
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            if ((tab === 'users' || tab === 'holidays') && !isAdmin) {
+                showToast('Bu bölüme yalnızca yönetici erişebilir.', 'danger');
+                tab = 'tables';
+            }
+
             const tabs = ['tables', 'subjects', 'users', 'holidays'];
             for (const t of tabs) {
                 const panel = document.getElementById(`panel-${t}`);
@@ -1071,6 +1077,10 @@
         }
 
         function editUser(role, username) {
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') {
+                showToast('Kullanıcı düzenleme yetkisi yalnızca yöneticiye aittir.', 'danger');
+                return;
+            }
             const r = normalizeRoleKey(role);
             const found = users.find(u => normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username));
             if (!found) return;
@@ -1084,6 +1094,10 @@
 
         async function handleAddUser(e) {
             e.preventDefault();
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') {
+                showToast('Kullanıcı ekleme/güncelleme yetkisi yalnızca yöneticiye aittir.', 'danger');
+                return;
+            }
             const role = normalizeRoleKey(document.getElementById('new-user-role')?.value);
             const username = String(document.getElementById('new-user-name')?.value || '').trim();
             const password = String(document.getElementById('new-user-pass')?.value || '').trim();
@@ -1109,6 +1123,10 @@
         }
 
         async function deleteUser(role, username) {
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') {
+                showToast('Kullanıcı silme yetkisi yalnızca yöneticiye aittir.', 'danger');
+                return;
+            }
             const r = normalizeRoleKey(role);
             if (r === 'admin' && normalizeTr(username) === 'admin') {
                 showToast('Varsayılan yönetici silinemez.', 'danger');
@@ -1195,6 +1213,10 @@
 
         function handleAddHoliday(e) {
             e.preventDefault();
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') {
+                showToast('Tatil haftası ekleme yetkisi yalnızca yöneticiye aittir.', 'danger');
+                return;
+            }
             holidays.push({
                 id: 'hol-' + Date.now(),
                 month: document.getElementById('holiday-month').value.trim(),
@@ -1208,6 +1230,10 @@
         }
 
         function deleteHoliday(id) {
+            if (normalizeRoleKey(currentUser?.role) !== 'admin') {
+                showToast('Tatil haftası silme yetkisi yalnızca yöneticiye aittir.', 'danger');
+                return;
+            }
             holidays = holidays.filter(h => String(h.id) !== String(id));
             saveHolidays(holidays);
             renderHolidaysList();
