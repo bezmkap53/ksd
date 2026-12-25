@@ -532,10 +532,25 @@
             }
         ];
 
+        const DEFAULT_OUTCOMES = [
+            { id: 1, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Eylül', week: '1-3. Hafta', unit: 'ÇOCUKLUK YILLARINDA PEYGAMBERİMİZ', topic: 'Peygamberimizin Doğduğu Çevre', outcomeText: "PH.5.1.1. Peygamberimizin doğduğu dönemi etkileyen Fil Vakası'na ilişkin bilgileri toplayabilme" },
+            { id: 2, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Ekim - Kasım', week: '5-10. Hafta', unit: 'ÇOCUKLUK YILLARINDA PEYGAMBERİMİZ', topic: 'Peygamberimizin Çocukluğu', outcomeText: 'PH.5.1.2. Peygamberimizin çocukluk yıllarında aile büyükleriyle kurduğu ilişkileri çözümleyebilme' },
+            { id: 3, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Aralık', week: '11-13. Hafta', unit: 'PEYGAMBERİMİZİN ÇEVRESİNDEKİ ÇOCUKLAR', topic: 'Peygamberimizin Çocuklarla İletişimi', outcomeText: 'PH.5.2.1. Peygamberimizin çocuklarla kurduğu iletişimi sentezleyebilme' },
+            { id: 4, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Aralık - Ocak', week: '14-15. Hafta', unit: 'PEYGAMBERİMİZİN ÇEVRESİNDEKİ ÇOCUKLAR', topic: 'Çocukların Dünyasında Peygamberimiz', outcomeText: "PH.5.2.2. Asrısaadet'teki çocukların Peygamberimize olan sevgisini çözümleyebilme" },
+            { id: 5, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Ocak - Şubat', week: '16-19. Hafta', unit: 'PEYGAMBERİMİZİN ÇEVRESİNDEKİ ÇOCUKLAR', topic: 'Peygamberimizin Yanında Yetişen Çocuklar', outcomeText: 'PH.5.2.3. Peygamberimizin rehberliğinin yanında yetişen çocuklar üzerindeki etkisini idrak edebilme' },
+            { id: 6, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Şubat - Mart', week: '20-22. Hafta', unit: 'REHBERİM PEYGAMBERİM', topic: 'Peygamberimizin Temizlik Ahlakı', outcomeText: 'PH.5.3.1. Peygamberimizin temizliğe verdiği önemi yaşamında yansıtabilme' },
+            { id: 7, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Mart - Nisan', week: '23-27. Hafta', unit: 'REHBERİM PEYGAMBERİM', topic: 'Peygamberimizin Örnek İnsan ve Güvenilir İnsan Ahlakı', outcomeText: 'PH.5.3.2. Peygamberimizin merhamet ve güven veren sorumluluk davranış ve tutumlarını anlayabilme' },
+            { id: 8, level: 'ortaokul', subjectName: 'PEYGAMBERİMİZİN HAYATI', grade: 5, month: 'Nisan - Haziran', week: '28-35. Hafta', unit: 'AİLE HAYATINDA PEYGAMBERİMİZ', topic: 'Eş, Baba ve Dede Olarak Peygamberimiz', outcomeText: 'PH.5.4.1. Peygamberimizin aile hayatına örnek olmasına dair analiz oluşturabilme' }
+        ];
+
         let users = loadStorage(STORAGE_KEYS.users, DEFAULT_USERS);
         let subjects = normalizeSubjectsArray(loadStorage(STORAGE_KEYS.subjects, DEFAULT_SUBJECTS));
         let subSubjects = loadStorage(STORAGE_KEYS.subSubjects, []);
-        let outcomes = loadStorage(STORAGE_KEYS.outcomes, []);
+        let outcomes = loadStorage(STORAGE_KEYS.outcomes, DEFAULT_OUTCOMES);
+        if (!Array.isArray(outcomes) || outcomes.length === 0) {
+            outcomes = deepClone(DEFAULT_OUTCOMES);
+            saveOutcomes(outcomes);
+        }
         let tables = loadStorage(STORAGE_KEYS.tables, DEFAULT_TABLES);
         let holidays = loadStorage(STORAGE_KEYS.holidays, []);
 
@@ -1744,7 +1759,7 @@
                         .from('outcomes')
                         .select('*')
                         .order('id', { ascending: true });
-                    if (!outErr && Array.isArray(outData)) {
+                    if (!outErr && Array.isArray(outData) && outData.length > 0) {
                         outcomes = outData.map(row => ({
                             id: row.id,
                             level: Number(row.grade) >= 9 ? 'ortaogretim' : 'ortaokul',
@@ -1757,8 +1772,12 @@
                             outcomeText: String(row.outcome_text || '').trim()
                         }));
                         saveOutcomes(outcomes);
+                    } else if (outErr && notifySuccess) {
+                        showToast('Supabase bağlantısı kurulamadı; yerel kazanımlar gösteriliyor.', 'danger');
                     }
-                } catch {}
+                } catch {
+                    if (notifySuccess) showToast('Supabase bağlantısı kurulamadı; yerel kazanımlar gösteriliyor.', 'danger');
+                }
             }
 
             populateLoginUsers();
