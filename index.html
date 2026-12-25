@@ -373,7 +373,8 @@
                 <!-- ALT GÖRÜNÜM: KULLANICILAR (SADECE YÖNETİCİ) -->
                 <div id="admin-subview-users" class="hidden space-y-6">
                     <form onsubmit="handleAddUser(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h3 class="font-extrabold text-meb-navy text-base mb-3">Yeni Kullanıcı Ekle</h3>
+                        <h3 id="user-form-title" class="font-extrabold text-meb-navy text-base mb-3">Yeni Kullanıcı Ekle</h3>
+                        <input type="hidden" id="edit-user-id">
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <select id="new-user-role" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
                                 <option value="ortaokul">Ortaokul</option>
@@ -382,7 +383,10 @@
                             </select>
                             <input id="new-user-name" type="text" required placeholder="Kullanıcı / Ders Adı" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
                             <input id="new-user-pass" type="text" required placeholder="Şifre" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-meb-navy text-white text-sm font-bold">+ Kullanıcı Ekle</button>
+                            <div class="flex items-center gap-2">
+                                <button id="user-submit-btn" type="submit" class="flex-1 px-4 py-2 rounded-xl bg-meb-navy hover:bg-meb-blue text-white text-sm font-bold transition">+ Kullanıcı Ekle</button>
+                                <button id="user-cancel-btn" type="button" onclick="resetUserForm()" class="hidden px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">İptal</button>
+                            </div>
                         </div>
                     </form>
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -916,17 +920,109 @@
         async function handleAddUser(e) {
             e.preventDefault();
             if (!currentUser || currentUser.role !== 'admin') return;
+            const editId = document.getElementById('edit-user-id').value;
             const role = document.getElementById('new-user-role').value;
             const username = document.getElementById('new-user-name').value.trim();
             const password = document.getElementById('new-user-pass').value.trim();
             if (!username || !password) return;
+
+            if (editId) {
+                const idx = users.findIndex(u => String(u.id || u.username) === editId);
+                if (idx !== -1) {
+                    const target = users[idx];
+                    if (supabaseClient && target.id) {
+                        const { error } = await supabaseClient.from('users')
+                            .update({ role, username, password })
+                            .eq('id', target.id);
+                        if (error) { showToast('Kullanıcı güncellenemedi: ' + error.message, 'danger'); return; }
+                    }
+                    users[idx] = { ...target, role, username, password };
+                    saveUsers();
+                    populateLoginUsers();
+                    renderUsersList();
+                }
+                resetUserForm();
+                showToast('Kullanıcı güncellendi.', 'success');
+                return;
+            }
+
             if (supabaseClient) {
                 const { data, error } = await supabaseClient.from('users').insert([{ role, username, password }]).select('*').single();
                 if (error) { showToast('Kullanıcı eklenemedi: ' + error.message, 'danger'); return; }
                 users.push({ id: data.id, role: data.role, username: data.username, password: data.password });
             } else {
-                users.push({ role, username, password });
+                users.push({ id: 'usr-' + Date.now(), role, username, password });
             }
+            saveUsers();
+            populateLoginUsers();
+            renderUsersList();
+            resetUserForm();
+            showToast('Kullanıcı eklendi.', 'success');
+        }
+
+        function editUser(userKey) {
+            const u = users.find(x => String(x.id || x.username) === String(userKey));
+            if (!u) return;
+            document.getElementById('edit-user-id').value = String(u.id || u.username);
+            document.getElementById('new-user-role').value = u.role;
+            document.getElementById('new-user-name').value = u.username;
+            document.getElementById('new-user-pass').value = u.password;
+            document.getElementById('user-form-title').textContent = 'Kullanıcıyı Düzenle';
+            document.getElementById('user-submit-btn').textContent = 'Güncelle';
+            document.getElementById('user-cancel-btn').classList.remove('hidden');
+        }
+
+        function resetUserForm() {
+            document.getElementById('edit-user-id').value = '';
+            document.getElementById('new-user-role').value = 'ortaokul';
+            document.getElementById('new-user-name').value = '';
+            document.getElementById('new-user-pass').value = '';
+            document.getElementById('user-form-title').textContent = 'Yeni Kullanıcı Ekle';
+            document.getElementById('user-submit-btn').textContent = '+ Kullanıcı Ekle';
+            document.getElementById('user-cancel-btn').classList.add('hidden');
+        }
+
+        async function deleteUser(userKey) {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            const target = users.find(u => String(u.id || u.username) === String(userKey));
+            if (!target) return;
+            if (target.role === 'admin' && target.username === currentUser.username) {
+                showToast('Kendi yönetici hesabınızı silemezsiniz!', 'warning');
+                return;
+            }
+            if (supabaseClient && target.id) {
+                const { error } = await supabaseClient.from('users').delete().eq('id', target.id);
+                if (error) { showToast('Kullanıcı silinemedi: ' + error.message, 'danger'); return; }
+            }
+            users = users.filter(u => String(u.id || u.username) !== String(userKey));
+            saveUsers();
+            populateLoginUsers();
+            renderUsersList();
+            showToast('Kullanıcı silindi.', 'danger');
+        }
+
+        function renderUsersList() {
+            const el = document.getElementById('users-list-container');
+            if (!el) return;
+            el.innerHTML = users.map(u => {
+                const key = escapeHtml(String(u.id || u.username));
+                return `
+                <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-sm font-bold text-meb-navy">${escapeHtml(u.username)}</span>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(u.role)}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="editUser('${key}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteUser('${key}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
             saveUsers();
             populateLoginUsers();
             renderUsersList();
