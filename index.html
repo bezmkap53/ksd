@@ -300,13 +300,22 @@
                     <!-- Ana Ders & Alt Ders Yönetimi (En Üstte) -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
                         <form onsubmit="handleAddSubject(event)" class="space-y-3">
-                            <div class="flex items-center justify-between">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h3 id="subject-form-title" class="font-extrabold text-meb-navy text-base">Ana Ders Yönetimi</h3>
-                                <span id="subjects-total-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">0 Ders</span>
+                                <div class="flex items-center gap-2">
+                                    <select id="subjects-level-filter" onchange="renderSubjectsList()"
+                                        class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-meb-navy bg-white outline-none focus:ring-2 focus:ring-meb-blue">
+                                        <option value="all">Tüm Kademeler</option>
+                                        <option value="ortaokul">Ortaokul</option>
+                                        <option value="ortaogretim">Ortaöğretim</option>
+                                    </select>
+                                    <span id="subjects-total-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">0 Ders</span>
+                                </div>
                             </div>
                             <input type="hidden" id="edit-subject-old-name">
                             <div class="flex flex-wrap gap-2">
-                                <select id="new-subject-level" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue bg-white">
+                                <select id="new-subject-level" aria-label="Ders Kademesi"
+                                    class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-meb-navy outline-none focus:ring-2 focus:ring-meb-blue bg-white">
                                     <option value="ortaokul">Ortaokul</option>
                                     <option value="ortaogretim">Ortaöğretim</option>
                                 </select>
@@ -324,7 +333,13 @@
                                 <i class="fa-solid fa-sitemap text-meb-blue"></i>
                                 <span>Alt Ders Yönetimi</span>
                             </h4>
-                            <form onsubmit="handleAddSubSubject(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <form onsubmit="handleAddSubSubject(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                                <select id="sub-subject-level" onchange="populateSubSubjectParentSelect()" aria-label="Alt Ders Kademesi"
+                                    class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-meb-navy bg-white outline-none focus:ring-2 focus:ring-meb-blue">
+                                    <option value="all">Tüm Kademeler</option>
+                                    <option value="ortaokul">Ortaokul</option>
+                                    <option value="ortaogretim">Ortaöğretim</option>
+                                </select>
                                 <select id="sub-subject-parent" required class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue"></select>
                                 <input id="new-sub-subject-name" type="text" required placeholder="Alt ders adı (Örn: Temel Matematik)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue">
                                 <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">+ Alt Ders Ekle</button>
@@ -521,15 +536,62 @@
                 users = [{ role: 'admin', username: 'admin', password: '123456' }];
             }
             if (subjects.length === 0) {
-                subjects = ['Matematik', 'Fen Bilimleri', 'Türkçe', 'PEYGAMBERİMİZİN HAYATI'];
+                subjects = [
+                    { name: 'Matematik', level: 'ortaokul' },
+                    { name: 'Fen Bilimleri', level: 'ortaokul' },
+                    { name: 'Türkçe', level: 'ortaokul' },
+                    { name: 'PEYGAMBERİMİZİN HAYATI', level: 'ortaokul' }
+                ];
+            } else {
+                subjects = normalizeSubjectsArray(subjects);
             }
         }
-        function saveSubjects() { try { localStorage.setItem(STORAGE_KEYS.subjects, JSON.stringify(subjects)); } catch (e) {} }
+        function saveSubjects() { try { localStorage.setItem(STORAGE_KEYS.subjects, JSON.stringify(normalizeSubjectsArray(subjects))); } catch (e) {} }
         function saveSubSubjects() { try { localStorage.setItem(STORAGE_KEYS.subSubjects, JSON.stringify(subSubjects)); } catch (e) {} }
         function saveOutcomes() { try { localStorage.setItem(STORAGE_KEYS.outcomes, JSON.stringify(outcomes)); } catch (e) {} }
         function saveHolidays() { try { localStorage.setItem(STORAGE_KEYS.holidays, JSON.stringify(holidays)); } catch (e) {} }
         function saveUsers() { try { localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users)); } catch (e) {} }
         function saveTables() { try { localStorage.setItem(STORAGE_KEYS.tables, JSON.stringify(tables)); } catch (e) {} }
+
+        function normalizeLevelKey(level) {
+            const v = String(level || '').trim().toLocaleLowerCase('tr-TR');
+            if (v === 'ortaogretim' || v === 'ortaöğretim') return 'ortaogretim';
+            return 'ortaokul';
+        }
+
+        function normalizeSubjectsArray(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .map(item => {
+                    if (typeof item === 'string') {
+                        const name = item.trim();
+                        if (!name) return null;
+                        const inferred = getSubjectLevel(name) === 'Ortaöğretim' ? 'ortaogretim' : 'ortaokul';
+                        return { name, level: inferred };
+                    }
+                    if (item && typeof item === 'object') {
+                        const name = String(item.name || '').trim();
+                        if (!name) return null;
+                        return { name, level: normalizeLevelKey(item.level) };
+                    }
+                    return null;
+                })
+                .filter(Boolean);
+        }
+
+        function getSubjectNames() {
+            return Array.from(new Set(normalizeSubjectsArray(subjects).map(s => s.name)));
+        }
+
+        function findSubjectEntry(name, level = '') {
+            const list = normalizeSubjectsArray(subjects);
+            const targetName = normalizeTr(name);
+            if (level) {
+                const targetLevel = normalizeLevelKey(level);
+                return list.find(s => normalizeTr(s.name) === targetName && s.level === targetLevel) || null;
+            }
+            return list.find(s => normalizeTr(s.name) === targetName) || null;
+        }
 
         // ------------------------------------------------------------------
         // GÖRÜNÜM & KİMLİK DOĞRULAMA YÖNETİMİ
@@ -582,6 +644,14 @@
         }
 
         function getSubjectLevel(subjectName) {
+            const list = normalizeSubjectsArray(subjects);
+            const matches = list.filter(s => normalizeTr(s.name) === normalizeTr(subjectName));
+            if (matches.length === 1) {
+                return matches[0].level === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul';
+            }
+            if (matches.length > 1) {
+                return 'Ortaokul / Ortaöğretim';
+            }
             const norm = normalizeTr(subjectName);
             const highSchoolSubjects = ['FİZİK', 'KİMYA', 'BİYOLOJİ', 'TÜRK DİLİ VE EDEBİYATI', 'TARİH', 'COĞRAFYA'];
             if (highSchoolSubjects.some(s => norm.includes(s))) return 'Ortaöğretim';
@@ -719,18 +789,52 @@
                     saveUsers();
                 }
                 if (!sRes.error && Array.isArray(sRes.data) && sRes.data.length > 0) {
-                    subjects = sRes.data.map(s => s.name);
+                    const localByName = new Map();
+                    normalizeSubjectsArray(subjects).forEach(s => {
+                        const key = normalizeTr(s.name);
+                        if (!localByName.has(key)) localByName.set(key, []);
+                        localByName.get(key).push(s.level);
+                    });
+                    const mappedSubjects = [];
+                    sRes.data.forEach(s => {
+                        const name = String(s.name || '').trim();
+                        if (!name) return;
+                        const dbLevel = s.level ? normalizeLevelKey(s.level) : null;
+                        if (dbLevel) {
+                            mappedSubjects.push({ name, level: dbLevel });
+                        } else {
+                            const levels = localByName.get(normalizeTr(name));
+                            if (levels && levels.length > 0) {
+                                levels.forEach(lvl => mappedSubjects.push({ name, level: lvl }));
+                            } else {
+                                const inferred = getSubjectLevel(name) === 'Ortaöğretim' ? 'ortaogretim' : 'ortaokul';
+                                mappedSubjects.push({ name, level: inferred });
+                            }
+                        }
+                    });
+                    subjects = normalizeSubjectsArray(mappedSubjects);
                     saveSubjects();
                 }
                 if (!ssRes.error && Array.isArray(ssRes.data)) {
                     const subjMap = new Map((sRes.data || []).map(s => [s.id, s.name]));
-                    subSubjects = ssRes.data.map(ss => ({
-                        id: String(ss.id),
-                        dbId: ss.id,
-                        parentId: ss.parent_subject_id,
-                        parentName: (ss.subjects && ss.subjects.name) || subjMap.get(ss.parent_subject_id) || '',
-                        name: ss.name
-                    }));
+                    const localLevelByKey = new Map();
+                    (Array.isArray(subSubjects) ? subSubjects : []).forEach(ss => {
+                        const key = `${normalizeTr(ss.parentName || '')}|${normalizeTr(ss.name || '')}`;
+                        if (ss.level) localLevelByKey.set(key, normalizeLevelKey(ss.level));
+                    });
+                    subSubjects = ssRes.data.map(ss => {
+                        const parentName = (ss.subjects && ss.subjects.name) || subjMap.get(ss.parent_subject_id) || '';
+                        const key = `${normalizeTr(parentName)}|${normalizeTr(ss.name || '')}`;
+                        const inferredLevel = localLevelByKey.get(key) || normalizeLevelKey(getSubjectLevel(parentName));
+                        return {
+                            id: String(ss.id),
+                            dbId: ss.id,
+                            parentId: ss.parent_subject_id,
+                            parentName,
+                            level: inferredLevel,
+                            name: ss.name
+                        };
+                    });
                     saveSubSubjects();
                 }
                 if (!oRes.error && Array.isArray(oRes.data)) {
@@ -824,7 +928,8 @@
         }
 
         function populateSubjectSelects() {
-            const allCourseNames = Array.from(new Set([...subjects, ...subSubjects.map(ss => ss.name).filter(Boolean)]));
+            const subjectNames = getSubjectNames();
+            const allCourseNames = Array.from(new Set([...subjectNames, ...subSubjects.map(ss => ss.name).filter(Boolean)]));
             const ids = ['filter-subject', 'editor-subject', 'outcome-subject'];
             ids.forEach(id => {
                 const el = document.getElementById(id);
@@ -835,11 +940,26 @@
                 if (current) el.value = current;
             });
 
+            populateSubSubjectParentSelect();
+        }
+
+        function populateSubSubjectParentSelect() {
             const parentSel = document.getElementById('sub-subject-parent');
-            if (parentSel) {
-                const curParent = parentSel.value;
-                parentSel.innerHTML = subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
-                if (curParent && subjects.includes(curParent)) parentSel.value = curParent;
+            if (!parentSel) return;
+            const levelFilter = document.getElementById('sub-subject-level')?.value || 'all';
+            const normalized = normalizeSubjectsArray(subjects);
+            const filtered = normalized.filter(s => levelFilter === 'all' || s.level === levelFilter);
+            const names = Array.from(new Set(filtered.map(s => s.name)));
+            const curParent = parentSel.value;
+
+            if (names.length === 0) {
+                parentSel.innerHTML = `<option value="">Seçilen kademede ders yok</option>`;
+                return;
+            }
+
+            parentSel.innerHTML = names.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+            if (curParent && names.includes(curParent)) {
+                parentSel.value = curParent;
             }
         }
 
@@ -899,46 +1019,241 @@
         }
 
         // ------------------------------------------------------------------
+        // KULLANICI YÖNETİMİ (EKLE / DÜZENLE / SİL / LİSTELE)
+        // ------------------------------------------------------------------
+        async function handleAddUser(e) {
+            e.preventDefault();
+            if (!currentUser || currentUser.role !== 'admin') {
+                showToast('Bu işlem için yönetici yetkisi gereklidir.', 'danger');
+                return;
+            }
+
+            const editId = document.getElementById('edit-user-id')?.value || '';
+            const role = document.getElementById('new-user-role')?.value || 'ortaokul';
+            const username = (document.getElementById('new-user-name')?.value || '').trim();
+            const password = (document.getElementById('new-user-pass')?.value || '').trim();
+
+            if (!username || !password) {
+                showToast('Kullanıcı adı ve şifre zorunludur.', 'warning');
+                return;
+            }
+
+            if (editId) {
+                const idx = users.findIndex(u => String(u.id || `${u.role}:${u.username}`) === String(editId));
+                if (idx !== -1) {
+                    const target = users[idx];
+                    if (supabaseClient && (target.id || /^\d+$/.test(String(target.id)))) {
+                        const { error } = await supabaseClient
+                            .from('users')
+                            .update({ role, username, password })
+                            .eq('id', target.id);
+                        if (error) {
+                            showToast('Kullanıcı güncellenemedi: ' + error.message, 'danger');
+                            return;
+                        }
+                    }
+                    users[idx] = { ...target, role, username, password };
+                    saveUsers();
+                    populateLoginUsers();
+                    renderUsersList();
+                    resetUserForm();
+                    showToast('Kullanıcı güncellendi.', 'success');
+                }
+                return;
+            }
+
+            const duplicate = users.some(u => u.role === role && normalizeTr(u.username) === normalizeTr(username));
+            if (duplicate) {
+                showToast('Bu rol ve kullanıcı adı zaten kayıtlı.', 'warning');
+                return;
+            }
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient
+                    .from('users')
+                    .insert([{ role, username, password }])
+                    .select('*')
+                    .single();
+                if (error) {
+                    showToast('Kullanıcı eklenemedi: ' + error.message, 'danger');
+                    return;
+                }
+                users.push({ id: data.id, role: data.role, username: data.username, password: data.password });
+            } else {
+                users.push({ id: 'usr-' + Date.now(), role, username, password });
+            }
+
+            saveUsers();
+            populateLoginUsers();
+            renderUsersList();
+            resetUserForm();
+            showToast('Kullanıcı eklendi.', 'success');
+        }
+
+        function editUser(key) {
+            const target = users.find(u => String(u.id || `${u.role}:${u.username}`) === String(key));
+            if (!target) return;
+            document.getElementById('edit-user-id').value = String(target.id || `${target.role}:${target.username}`);
+            document.getElementById('new-user-role').value = target.role;
+            document.getElementById('new-user-name').value = target.username;
+            document.getElementById('new-user-pass').value = target.password;
+            document.getElementById('user-form-title').textContent = 'Kullanıcıyı Düzenle';
+            document.getElementById('user-submit-btn').textContent = 'Güncelle';
+            document.getElementById('user-cancel-btn')?.classList.remove('hidden');
+        }
+
+        function resetUserForm() {
+            const editEl = document.getElementById('edit-user-id');
+            if (editEl) editEl.value = '';
+            const nameEl = document.getElementById('new-user-name');
+            const passEl = document.getElementById('new-user-pass');
+            if (nameEl) nameEl.value = '';
+            if (passEl) passEl.value = '';
+            const titleEl = document.getElementById('user-form-title');
+            if (titleEl) titleEl.textContent = 'Yeni Kullanıcı Ekle';
+            const btnEl = document.getElementById('user-submit-btn');
+            if (btnEl) btnEl.textContent = '+ Kullanıcı Ekle';
+            document.getElementById('user-cancel-btn')?.classList.add('hidden');
+        }
+
+        async function deleteUser(key) {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            const target = users.find(u => String(u.id || `${u.role}:${u.username}`) === String(key));
+            if (!target) return;
+            if (target.role === 'admin' && target.username === 'admin') {
+                showToast('Varsayılan admin kullanıcısı silinemez.', 'warning');
+                return;
+            }
+
+            if (supabaseClient && target.id) {
+                const { error } = await supabaseClient.from('users').delete().eq('id', target.id);
+                if (error) {
+                    showToast('Kullanıcı silinemedi: ' + error.message, 'danger');
+                    return;
+                }
+            }
+
+            users = users.filter(u => String(u.id || `${u.role}:${u.username}`) !== String(key));
+            saveUsers();
+            populateLoginUsers();
+            renderUsersList();
+            showToast('Kullanıcı silindi.', 'danger');
+        }
+
+        function renderUsersList() {
+            const container = document.getElementById('users-list-container');
+            if (!container) return;
+
+            if (!Array.isArray(users) || users.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Kayıtlı kullanıcı bulunmuyor.</div>`;
+                return;
+            }
+
+            container.innerHTML = users.map(u => {
+                const key = String(u.id || `${u.role}:${u.username}`);
+                const isDefaultAdmin = u.role === 'admin' && u.username === 'admin';
+                return `
+                    <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="font-bold text-meb-navy text-sm truncate">${escapeHtml(u.username)}</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(u.role)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="editUser('${escapeHtml(key)}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            ${isDefaultAdmin ? '' : `
+                                <button type="button" onclick="deleteUser('${escapeHtml(key)}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            `}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // ------------------------------------------------------------------
         // DERS & ALT DERS & KULLANICI & TATİL YÖNETİMİ
         // ------------------------------------------------------------------
         async function handleAddSubject(e) {
             e.preventDefault();
-            const oldName = document.getElementById('edit-subject-old-name').value;
+            const oldRaw = document.getElementById('edit-subject-old-name').value;
             const name = document.getElementById('new-subject-name').value.trim();
-            const levelValue = document.getElementById('new-subject-level')?.value || 'ortaokul';
+            const levelValue = normalizeLevelKey(document.getElementById('new-subject-level')?.value || 'ortaokul');
             if (!name) return;
 
-            if (oldName) {
-                if (oldName !== name && subjects.includes(name)) {
-                    showToast('Bu isimde bir ders zaten var.', 'warning');
+            subjects = normalizeSubjectsArray(subjects);
+
+            if (oldRaw) {
+                let oldName = oldRaw;
+                let oldLevel = levelValue;
+                try {
+                    const parsed = JSON.parse(oldRaw);
+                    if (parsed && parsed.name) {
+                        oldName = parsed.name;
+                        oldLevel = normalizeLevelKey(parsed.level || levelValue);
+                    }
+                } catch (err) {}
+
+                const duplicateInTarget = subjects.some(s =>
+                    normalizeTr(s.name) === normalizeTr(name) &&
+                    s.level === levelValue &&
+                    !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                );
+                if (duplicateInTarget) {
+                    showToast('Bu ders seçilen kademede zaten var.', 'warning');
                     return;
                 }
+
                 if (supabaseClient) {
-                    const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
-                    if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                    const stillHasOldName = subjects.some(s =>
+                        normalizeTr(s.name) === normalizeTr(oldName) &&
+                        !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                    );
+                    if (!stillHasOldName && oldName !== name) {
+                        const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
+                        if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                    } else if (stillHasOldName && oldName !== name) {
+                        const { error } = await supabaseClient.from('subjects').upsert([{ name }], { onConflict: 'name' });
+                        if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                    }
                 }
-                subjects = subjects.map(s => (s === oldName ? name : s));
-                subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
+
+                subjects = subjects.map(s =>
+                    (normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                        ? { name, level: levelValue }
+                        : s
+                );
+                if (oldName !== name) {
+                    const stillUsed = subjects.some(s => normalizeTr(s.name) === normalizeTr(oldName));
+                    if (!stillUsed) {
+                        subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
+                    }
+                }
                 saveSubjects();
                 saveSubSubjects();
                 populateSubjectSelects();
                 renderSubjectsList();
                 renderSubSubjectsList();
                 resetSubjectForm();
-                showToast(`"${name}" olarak güncellendi.`, 'success');
+                showToast(`"${name}" (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) olarak güncellendi.`, 'success');
                 return;
             }
 
-            if (subjects.includes(name)) {
-                showToast('Bu ders zaten kayıtlı.', 'warning');
+            if (findSubjectEntry(name, levelValue)) {
+                showToast('Bu ders seçilen kademede zaten kayıtlı.', 'warning');
                 return;
             }
+
             if (supabaseClient) {
-                const { error } = await supabaseClient.from('subjects').insert([{ name }]);
-                if (error) { showToast('Ders eklenemedi: ' + error.message, 'danger'); return; }
+                const existingDb = subjects.some(s => normalizeTr(s.name) === normalizeTr(name));
+                if (!existingDb) {
+                    const { error } = await supabaseClient.from('subjects').insert([{ name }]);
+                    if (error) { showToast('Ders eklenemedi: ' + error.message, 'danger'); return; }
+                }
             }
 
-            // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) oluştur
+            // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) seçilen kademede oluştur
             const existsUser = users.some(u => u.role === levelValue && normalizeTr(u.username) === normalizeTr(name));
             if (!existsUser) {
                 const defaultPass = '123456';
@@ -961,19 +1276,22 @@
                 renderUsersList();
             }
 
-            subjects.push(name);
-            subjects.sort((a, b) => a.localeCompare(b, 'tr'));
+            subjects.push({ name, level: levelValue });
+            subjects.sort((a, b) => a.name.localeCompare(b.name, 'tr') || a.level.localeCompare(b.level, 'tr'));
             saveSubjects();
             populateSubjectSelects();
             renderSubjectsList();
             renderSubSubjectsList();
             document.getElementById('new-subject-name').value = '';
-            showToast(`"${name}" dersi ve kullanıcı hesabı (şifre: 123456) oluşturuldu.`, 'success');
+            showToast(`"${name}" dersi (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) ve kullanıcı hesabı (şifre: 123456) oluşturuldu.`, 'success');
         }
 
-        function editSubject(name) {
-            document.getElementById('edit-subject-old-name').value = name;
-            document.getElementById('new-subject-name').value = name;
+        function editSubject(name, level = '') {
+            const entry = findSubjectEntry(name, level) || { name, level: normalizeLevelKey(level) };
+            document.getElementById('edit-subject-old-name').value = JSON.stringify({ name: entry.name, level: entry.level });
+            document.getElementById('new-subject-name').value = entry.name;
+            const levelSelect = document.getElementById('new-subject-level');
+            if (levelSelect) levelSelect.value = entry.level;
             document.getElementById('subject-form-title').textContent = 'Ana Dersi Düzenle';
             document.getElementById('subject-submit-btn').textContent = 'Güncelle';
             document.getElementById('subject-cancel-btn').classList.remove('hidden');
@@ -987,204 +1305,179 @@
             document.getElementById('subject-cancel-btn').classList.add('hidden');
         }
 
-        async function deleteSubject(name) {
-            if (supabaseClient) {
+        async function deleteSubject(name, level = '') {
+            subjects = normalizeSubjectsArray(subjects);
+            const targetLevel = level ? normalizeLevelKey(level) : '';
+            const remainingSameName = subjects.filter(s =>
+                normalizeTr(s.name) === normalizeTr(name) &&
+                (!targetLevel || s.level !== targetLevel)
+            );
+
+            if (remainingSameName.length === 0 && supabaseClient) {
                 const { error } = await supabaseClient.from('subjects').delete().eq('name', name);
                 if (error) { showToast('Ders silinemedi: ' + error.message, 'danger'); return; }
             }
-            subjects = subjects.filter(s => s !== name);
-            subSubjects = subSubjects.filter(ss => ss.parentName !== name);
+
+            subjects = subjects.filter(s =>
+                !(normalizeTr(s.name) === normalizeTr(name) && (!targetLevel || s.level === targetLevel))
+            );
+            if (remainingSameName.length === 0) {
+                subSubjects = subSubjects.filter(ss => ss.parentName !== name);
+            }
             saveSubjects();
             saveSubSubjects();
             populateSubjectSelects();
             renderSubjectsList();
             renderSubSubjectsList();
-            showToast(`"${name}" dersi silindi.`, 'danger');
-        }
-
-        function renderSubjectsList() {
-            const el = document.getElementById('subjects-list-container');
-            const badge = document.getElementById('subjects-total-badge');
-            if (badge) badge.textContent = `${subjects.length} Ders`;
-            if (!el) return;
-            el.innerHTML = subjects.map(s => `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                    <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(s)}</span>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="editSubject('${escapeHtml(s).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
-                            <i class="fa-solid fa-pen text-[11px]"></i>
-                        </button>
-                        <button type="button" onclick="deleteSubject('${escapeHtml(s).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
-                            <i class="fa-solid fa-trash-can text-[11px]"></i>
-                        </button>
-                    </div>
-                </div>`).join('');
+            showToast(`"${name}" dersi${targetLevel ? ` (${targetLevel === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'})` : ''} silindi.`, 'danger');
         }
 
         async function handleAddSubSubject(e) {
             e.preventDefault();
-            const parentName = document.getElementById('sub-subject-parent').value;
-            const name = document.getElementById('new-sub-subject-name').value.trim();
+            const parentName = (document.getElementById('sub-subject-parent')?.value || '').trim();
+            const name = (document.getElementById('new-sub-subject-name')?.value || '').trim();
+            const levelValue = document.getElementById('sub-subject-level')?.value || 'all';
             if (!parentName || !name) return;
 
+            const effectiveLevel = levelValue === 'all'
+                ? normalizeLevelKey(getSubjectLevel(parentName))
+                : normalizeLevelKey(levelValue);
+
+            const duplicateInLevel = subSubjects.some(ss =>
+                normalizeTr(ss.name) === normalizeTr(name) &&
+                normalizeTr(ss.parentName) === normalizeTr(parentName) &&
+                normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === effectiveLevel
+            );
+            if (duplicateInLevel) {
+                showToast('Bu alt ders seçilen kademe ve ana derste zaten kayıtlı.', 'warning');
+                return;
+            }
+
+            let dbId = null;
             let parentId = null;
             if (supabaseClient) {
-                const { data: parentRow } = await supabaseClient.from('subjects').select('id').eq('name', parentName).single();
-                if (parentRow) parentId = parentRow.id;
+                const { data: parentRow } = await supabaseClient
+                    .from('subjects')
+                    .select('id')
+                    .eq('name', parentName)
+                    .maybeSingle();
+                parentId = parentRow ? parentRow.id : null;
+
                 if (parentId) {
-                    const { data, error } = await supabaseClient.from('sub_subjects')
+                    const { data, error } = await supabaseClient
+                        .from('sub_subjects')
                         .insert([{ parent_subject_id: parentId, name }])
                         .select('*')
                         .single();
-                    if (error) { showToast('Alt ders eklenemedi: ' + error.message, 'danger'); return; }
-                    subSubjects.push({ id: String(data.id), dbId: data.id, parentId, parentName, name: data.name });
-                } else {
-                    subSubjects.push({ id: 'sub-' + Date.now(), parentId: null, parentName, name });
+                    if (error) {
+                        const isUniqueErr = /duplicate key|unique constraint/i.test(error.message || '');
+                        if (!isUniqueErr) {
+                            showToast('Alt ders eklenemedi: ' + error.message, 'danger');
+                            return;
+                        }
+                    } else if (data) {
+                        dbId = data.id;
+                    }
                 }
-            } else {
-                subSubjects.push({ id: 'sub-' + Date.now(), parentId: null, parentName, name });
             }
 
+            subSubjects.push({
+                id: dbId ? String(dbId) : (`sub-${effectiveLevel}-${Date.now()}`),
+                dbId,
+                parentId,
+                parentName,
+                level: effectiveLevel,
+                name
+            });
+            subSubjects.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
             saveSubSubjects();
             populateSubjectSelects();
             renderSubSubjectsList();
-            document.getElementById('new-sub-subject-name').value = '';
-            showToast(`"${name}" alt dersi eklendi.`, 'success');
+            const inputEl = document.getElementById('new-sub-subject-name');
+            if (inputEl) inputEl.value = '';
+            showToast(`"${name}" alt dersi (${effectiveLevel === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) eklendi.`, 'success');
         }
 
         async function deleteSubSubject(id) {
-            const target = subSubjects.find(ss => ss.id === id);
-            if (supabaseClient && target && (target.dbId || /^\d+$/.test(String(id)))) {
-                const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', target.dbId || parseInt(id, 10));
-                if (error) { showToast('Alt ders silinemedi: ' + error.message, 'danger'); return; }
+            const target = subSubjects.find(ss => String(ss.id) === String(id));
+            if (!target) return;
+
+            if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
+                const dbKey = target.dbId || parseInt(target.id, 10);
+                const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', dbKey);
+                if (error) {
+                    showToast('Alt ders silinemedi: ' + error.message, 'danger');
+                    return;
+                }
             }
-            subSubjects = subSubjects.filter(ss => ss.id !== id);
+
+            subSubjects = subSubjects.filter(ss => String(ss.id) !== String(id));
             saveSubSubjects();
             populateSubjectSelects();
             renderSubSubjectsList();
-            showToast('Alt ders silindi.', 'danger');
+            showToast(`"${target.name}" alt dersi silindi.`, 'danger');
         }
 
         function renderSubSubjectsList() {
             const el = document.getElementById('sub-subjects-list-container');
             if (!el) return;
+
             if (subSubjects.length === 0) {
-                el.innerHTML = `<p class="text-xs text-slate-400">Henüz alt ders eklenmemiş.</p>`;
+                el.innerHTML = `<div class="text-xs text-slate-400 py-1">Henüz kayıtlı alt ders bulunmuyor.</div>`;
                 return;
             }
+
             el.innerHTML = subSubjects.map(ss => `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50/50 border border-blue-100">
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="font-bold px-2 py-0.5 rounded-full bg-meb-navy text-white">${escapeHtml(ss.parentName)}</span>
-                        <span class="font-bold text-meb-navy">${escapeHtml(ss.name)}</span>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        ${ss.level ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ss.level === 'ortaogretim' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-meb-blue'}">${ss.level === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}</span>` : ''}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(ss.parentName || 'Ana Ders')}</span>
+                        <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(ss.name)}</span>
                     </div>
-                    <button type="button" onclick="deleteSubSubject('${ss.id}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                    <button type="button" onclick="deleteSubSubject('${escapeHtml(String(ss.id))}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition shrink-0" title="Sil">
                         <i class="fa-solid fa-trash-can text-[11px]"></i>
                     </button>
                 </div>`).join('');
         }
 
-        async function handleAddUser(e) {
-            e.preventDefault();
-            if (!currentUser || currentUser.role !== 'admin') return;
-            const editId = document.getElementById('edit-user-id').value;
-            const role = document.getElementById('new-user-role').value;
-            const username = document.getElementById('new-user-name').value.trim();
-            const password = document.getElementById('new-user-pass').value.trim();
-            if (!username || !password) return;
-
-            if (editId) {
-                const idx = users.findIndex(u => String(u.id || u.username) === editId);
-                if (idx !== -1) {
-                    const target = users[idx];
-                    if (supabaseClient && target.id) {
-                        const { error } = await supabaseClient.from('users')
-                            .update({ role, username, password })
-                            .eq('id', target.id);
-                        if (error) { showToast('Kullanıcı güncellenemedi: ' + error.message, 'danger'); return; }
-                    }
-                    users[idx] = { ...target, role, username, password };
-                    saveUsers();
-                    populateLoginUsers();
-                    renderUsersList();
-                }
-                resetUserForm();
-                showToast('Kullanıcı güncellendi.', 'success');
-                return;
-            }
-
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('users').insert([{ role, username, password }]).select('*').single();
-                if (error) { showToast('Kullanıcı eklenemedi: ' + error.message, 'danger'); return; }
-                users.push({ id: data.id, role: data.role, username: data.username, password: data.password });
-            } else {
-                users.push({ id: 'usr-' + Date.now(), role, username, password });
-            }
-            saveUsers();
-            populateLoginUsers();
-            renderUsersList();
-            resetUserForm();
-            showToast('Kullanıcı eklendi.', 'success');
-        }
-
-        function editUser(userKey) {
-            const u = users.find(x => String(x.id || x.username) === String(userKey));
-            if (!u) return;
-            document.getElementById('edit-user-id').value = String(u.id || u.username);
-            document.getElementById('new-user-role').value = u.role;
-            document.getElementById('new-user-name').value = u.username;
-            document.getElementById('new-user-pass').value = u.password;
-            document.getElementById('user-form-title').textContent = 'Kullanıcıyı Düzenle';
-            document.getElementById('user-submit-btn').textContent = 'Güncelle';
-            document.getElementById('user-cancel-btn').classList.remove('hidden');
-        }
-
-        function resetUserForm() {
-            document.getElementById('edit-user-id').value = '';
-            document.getElementById('new-user-role').value = 'ortaokul';
-            document.getElementById('new-user-name').value = '';
-            document.getElementById('new-user-pass').value = '';
-            document.getElementById('user-form-title').textContent = 'Yeni Kullanıcı Ekle';
-            document.getElementById('user-submit-btn').textContent = '+ Kullanıcı Ekle';
-            document.getElementById('user-cancel-btn').classList.add('hidden');
-        }
-
-        async function deleteUser(userKey) {
-            if (!currentUser || currentUser.role !== 'admin') return;
-            const target = users.find(u => String(u.id || u.username) === String(userKey));
-            if (!target) return;
-            if (target.role === 'admin' && target.username === currentUser.username) {
-                showToast('Kendi yönetici hesabınızı silemezsiniz!', 'warning');
-                return;
-            }
-            if (supabaseClient && target.id) {
-                const { error } = await supabaseClient.from('users').delete().eq('id', target.id);
-                if (error) { showToast('Kullanıcı silinemedi: ' + error.message, 'danger'); return; }
-            }
-            users = users.filter(u => String(u.id || u.username) !== String(userKey));
-            saveUsers();
-            populateLoginUsers();
-            renderUsersList();
-            showToast('Kullanıcı silindi.', 'danger');
-        }
-
-        function renderUsersList() {
-            const el = document.getElementById('users-list-container');
+        function renderSubjectsList() {
+            const el = document.getElementById('subjects-list-container');
+            const badge = document.getElementById('subjects-total-badge');
+            const levelFilter = document.getElementById('subjects-level-filter')?.value || 'all';
             if (!el) return;
-            el.innerHTML = users.map(u => {
-                const key = escapeHtml(String(u.id || u.username));
+
+            const normalizedSubjects = normalizeSubjectsArray(subjects);
+            const filteredSubjects = normalizedSubjects.filter(s => {
+                if (levelFilter === 'all') return true;
+                return s.level === levelFilter;
+            });
+
+            if (badge) badge.textContent = `${filteredSubjects.length} Ders`;
+
+            if (filteredSubjects.length === 0) {
+                el.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">Seçilen kademede ders bulunmuyor.</div>`;
+                return;
+            }
+
+            el.innerHTML = filteredSubjects.map(s => {
+                const isHigh = s.level === 'ortaogretim';
+                const levelLabel = isHigh ? 'Ortaöğretim' : 'Ortaokul';
+                const badgeClass = isHigh
+                    ? 'bg-purple-50 text-purple-700'
+                    : 'bg-blue-50 text-meb-blue';
+                const safeName = escapeHtml(s.name).replace(/'/g, "\\'");
                 return `
-                <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-sm font-bold text-meb-navy">${escapeHtml(u.username)}</span>
-                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(u.role)}</span>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeClass}">${escapeHtml(levelLabel)}</span>
+                        <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(s.name)}</span>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="editUser('${key}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
-                            <i class="fa-solid fa-pen text-xs"></i>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="editSubject('${safeName}', '${s.level}')" class="p-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                            <i class="fa-solid fa-pen text-[11px]"></i>
                         </button>
-                        <button type="button" onclick="deleteUser('${key}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
-                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        <button type="button" onclick="deleteSubject('${safeName}', '${s.level}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-[11px]"></i>
                         </button>
                     </div>
                 </div>`;
