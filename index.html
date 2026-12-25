@@ -195,13 +195,16 @@
                 <!-- SEKME 1: TABLOLAR -->
                 <div id="panel-tables" class="space-y-5">
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Yeni KSDT Tablosu Oluştur</h3>
-                        <form onsubmit="handleCreateTable(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                            <select id="new-tbl-level" onchange="populateSubjectSelects()" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <div>
+                            <h3 class="text-base font-extrabold text-[#0b2545]">Yeni KSDT Tablosu Oluştur</h3>
+                            <p class="text-xs text-slate-500">Kademe, sınıf, ders ve yazılı dönemini seçerek yeni tablo başlatabilirsiniz.</p>
+                        </div>
+                        <form onsubmit="handleCreateTable(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                            <select id="new-tbl-level" onchange="populateSubjectSelects()" class="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
                                 <option value="Ortaokul">Ortaokul</option>
                                 <option value="Ortaöğretim">Ortaöğretim</option>
                             </select>
-                            <select id="new-tbl-grade" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                            <select id="new-tbl-grade" class="lg:col-span-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
                                 <option value="5">5. Sınıf</option>
                                 <option value="6">6. Sınıf</option>
                                 <option value="7">7. Sınıf</option>
@@ -211,16 +214,24 @@
                                 <option value="11">11. Sınıf</option>
                                 <option value="12">12. Sınıf</option>
                             </select>
-                            <select id="new-tbl-subject" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
-                            <input id="new-tbl-term" type="text" placeholder="Örn: 1. Dönem 1. Yazılı" required class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white" />
-                            <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 transition">
+                            <select id="new-tbl-subject" class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
+                            <select id="new-tbl-term" required class="lg:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                                <option value="1. Dönem 1. Yazılı">1. Dönem 1. Yazılı</option>
+                                <option value="1. Dönem 2. Yazılı">1. Dönem 2. Yazılı</option>
+                                <option value="2. Dönem 1. Yazılı">2. Dönem 1. Yazılı</option>
+                                <option value="2. Dönem 2. Yazılı">2. Dönem 2. Yazılı</option>
+                            </select>
+                            <button type="submit" class="lg:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 transition">
                                 + Tablo Ekle
                             </button>
                         </form>
                     </div>
 
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Kayıtlı Tablolar</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-base font-extrabold text-[#0b2545]">Kayıtlı Tablolar</h3>
+                            <span id="admin-tables-count-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0 Tablo</span>
+                        </div>
                         <div id="admin-tables-list" class="space-y-2.5"></div>
                     </div>
 
@@ -831,9 +842,13 @@
                     levelSel.disabled = true;
                 }
                 const uname = String(currentUser.username || '').trim();
-                subjSel.innerHTML = `<option value="${escapeHtml(uname)}">${escapeHtml(uname)}</option>`;
-                subjSel.value = uname;
-                subjSel.disabled = true;
+                const ownSubs = subSubjects
+                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
+                    .map(ss => ss.name);
+                const allowed = Array.from(new Set([uname, ...ownSubs].filter(Boolean)));
+                subjSel.innerHTML = allowed.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+                subjSel.value = allowed[0] || uname;
+                subjSel.disabled = allowed.length <= 1;
                 return;
             }
 
@@ -841,9 +856,12 @@
             subjSel.disabled = false;
 
             const levelKey = normalizeLevelKey(levelSel?.value || 'Ortaokul');
-            const names = Array.from(new Set(
-                subjects.filter(s => normalizeLevelKey(s.level) === levelKey).map(s => s.name)
-            ));
+            const mainNames = subjects.filter(s => normalizeLevelKey(s.level) === levelKey).map(s => s.name);
+            const subNames = subSubjects
+                .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === levelKey)
+                .map(ss => ss.name);
+            const names = Array.from(new Set([...mainNames, ...subNames].filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b, 'tr-TR'));
 
             if (names.length === 0) {
                 subjSel.innerHTML = `<option value="">Bu kademede ders yok</option>`;
@@ -1478,7 +1496,13 @@
 
             if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
                 level = levelLabel(userRole);
-                subjectName = String(currentUser.username || '').trim();
+                const uname = String(currentUser.username || '').trim();
+                const ownSubs = subSubjects
+                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
+                    .map(ss => ss.name);
+                if (!subjectName || (normalizeTr(subjectName) !== normalizeTr(uname) && !ownSubs.some(s => normalizeTr(s) === normalizeTr(subjectName)))) {
+                    subjectName = uname;
+                }
             }
 
             if (!subjectName || !term) {
@@ -1497,8 +1521,6 @@
             };
             tables.unshift(newTable);
             saveTables(tables);
-            const termInput = document.getElementById('new-tbl-term');
-            if (termInput) termInput.value = '';
             renderAdminTablesList();
             renderPublicTables();
             openTableEditor(newTable.id);
@@ -1525,27 +1547,37 @@
 
         function renderAdminTablesList() {
             const container = document.getElementById('admin-tables-list');
+            const badge = document.getElementById('admin-tables-count-badge');
             if (!container) return;
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
             const userRole = normalizeRoleKey(currentUser?.role);
             const userSubject = String(currentUser?.username || '').trim();
+            const ownSubs = subSubjects
+                .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(userSubject))
+                .map(ss => normalizeTr(ss.name));
 
             const visible = tables.filter(t => {
                 if (isAdmin) return true;
-                return normalizeLevelKey(t.level) === userRole && normalizeTr(t.subjectName) === normalizeTr(userSubject);
+                return normalizeLevelKey(t.level) === userRole &&
+                    (normalizeTr(t.subjectName) === normalizeTr(userSubject) || ownSubs.includes(normalizeTr(t.subjectName)));
             });
 
+            if (badge) badge.textContent = `${visible.length} Tablo`;
+
             if (visible.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400">Henüz kayıtlı tablo bulunmuyor.</p>`;
+                container.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-xl">Henüz kayıtlı tablo bulunmuyor. Yukarıdaki formdan yeni bir KSDT tablosu ekleyebilirsiniz.</p>`;
                 return;
             }
 
-            container.innerHTML = visible.map(t => `
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            container.innerHTML = visible.map(t => {
+                const rowCount = Array.isArray(t.rows) ? t.rows.length : 0;
+                return `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition">
                     <div class="space-y-0.5">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-100 text-sky-800">${escapeHtml(t.level)}</span>
                             <span class="text-sm font-bold text-[#0b2545]">${escapeHtml(t.subjectName)} — ${t.grade}. Sınıf</span>
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${rowCount} Kazanım</span>
                         </div>
                         <p class="text-xs text-slate-500">${escapeHtml(t.term)} • Güncelleme: ${escapeHtml(t.updatedAt || '')}</p>
                     </div>
@@ -1554,7 +1586,8 @@
                         <button onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         // =====================================================================
@@ -1855,4 +1888,4 @@
         });
     </script>
 </body>
-</html></selection-tag>
+</html>
