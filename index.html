@@ -297,6 +297,42 @@
 
                 <!-- ALT GÖRÜNÜM: DERS YÖNETİMİ & KAZANIM HAVUZU -->
                 <div id="admin-subview-subjects" class="hidden space-y-6">
+                    <!-- Ana Ders & Alt Ders Yönetimi (En Üstte) -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+                        <form onsubmit="handleAddSubject(event)" class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 id="subject-form-title" class="font-extrabold text-meb-navy text-base">Ana Ders Yönetimi</h3>
+                                <span id="subjects-total-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">0 Ders</span>
+                            </div>
+                            <input type="hidden" id="edit-subject-old-name">
+                            <div class="flex flex-wrap gap-2">
+                                <select id="new-subject-level" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue bg-white">
+                                    <option value="ortaokul">Ortaokul</option>
+                                    <option value="ortaogretim">Ortaöğretim</option>
+                                </select>
+                                <input id="new-subject-name" type="text" required placeholder="Yeni ders adı" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue">
+                                <button id="subject-submit-btn" type="submit" class="px-4 py-2 rounded-xl bg-meb-navy hover:bg-meb-blue text-white text-sm font-bold transition">+ Ders Ekle</button>
+                                <button id="subject-cancel-btn" type="button" onclick="resetSubjectForm()" class="hidden px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">İptal</button>
+                            </div>
+                        </form>
+
+                        <div id="subjects-list-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+
+                        <!-- Alt Ders Ekleme -->
+                        <div class="pt-4 border-t border-slate-200 space-y-3">
+                            <h4 class="font-extrabold text-meb-navy text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-sitemap text-meb-blue"></i>
+                                <span>Alt Ders Yönetimi</span>
+                            </h4>
+                            <form onsubmit="handleAddSubSubject(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <select id="sub-subject-parent" required class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue"></select>
+                                <input id="new-sub-subject-name" type="text" required placeholder="Alt ders adı (Örn: Temel Matematik)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-meb-blue">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">+ Alt Ders Ekle</button>
+                            </form>
+                            <div id="sub-subjects-list-container" class="space-y-2"></div>
+                        </div>
+                    </div>
+
                     <!-- Kazanım Ekleme Formu -->
                     <form onsubmit="handleAddOutcome(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
                         <div class="flex items-center justify-between">
@@ -358,16 +394,6 @@
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div id="outcomes-list-container" class="divide-y divide-slate-100"></div>
                     </div>
-
-                    <!-- Ana Ders Ekleme -->
-                    <form onsubmit="handleAddSubject(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h3 class="font-extrabold text-meb-navy text-base mb-3">Ana Ders Yönetimi</h3>
-                        <div class="flex gap-2 mb-4">
-                            <input id="new-subject-name" type="text" required placeholder="Yeni ders adı" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-meb-navy text-white text-sm font-bold">+ Ders Ekle</button>
-                        </div>
-                        <div id="subjects-list-container" class="flex flex-wrap gap-2"></div>
-                    </form>
                 </div>
 
                 <!-- ALT GÖRÜNÜM: KULLANICILAR (SADECE YÖNETİCİ) -->
@@ -438,6 +464,7 @@
 
         const STORAGE_KEYS = {
             subjects: 'rize_mem_ksdt_subjects_v2',
+            subSubjects: 'rize_mem_ksdt_sub_subjects_v1',
             outcomes: 'rize_mem_ksdt_outcomes_v1',
             holidays: 'rize_mem_ksdt_holidays_v1',
             users: 'rize_mem_ksdt_users_v1',
@@ -446,11 +473,13 @@
         };
 
         let subjects = [];
+        let subSubjects = [];
         let outcomes = [];
         let holidays = [];
         let users = [];
         let tables = [];
         let currentUser = null;
+        let activePublicTableId = null;
 
         // ------------------------------------------------------------------
         // YARDIMCI FONKSİYONLAR
@@ -483,6 +512,7 @@
         // ------------------------------------------------------------------
         function loadLocal() {
             try { subjects = JSON.parse(localStorage.getItem(STORAGE_KEYS.subjects) || '[]'); } catch (e) { subjects = []; }
+            try { subSubjects = JSON.parse(localStorage.getItem(STORAGE_KEYS.subSubjects) || '[]'); } catch (e) { subSubjects = []; }
             try { outcomes = JSON.parse(localStorage.getItem(STORAGE_KEYS.outcomes) || '[]'); } catch (e) { outcomes = []; }
             try { holidays = JSON.parse(localStorage.getItem(STORAGE_KEYS.holidays) || '[]'); } catch (e) { holidays = []; }
             try { users = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || '[]'); } catch (e) { users = []; }
@@ -495,10 +525,178 @@
             }
         }
         function saveSubjects() { try { localStorage.setItem(STORAGE_KEYS.subjects, JSON.stringify(subjects)); } catch (e) {} }
+        function saveSubSubjects() { try { localStorage.setItem(STORAGE_KEYS.subSubjects, JSON.stringify(subSubjects)); } catch (e) {} }
         function saveOutcomes() { try { localStorage.setItem(STORAGE_KEYS.outcomes, JSON.stringify(outcomes)); } catch (e) {} }
         function saveHolidays() { try { localStorage.setItem(STORAGE_KEYS.holidays, JSON.stringify(holidays)); } catch (e) {} }
         function saveUsers() { try { localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users)); } catch (e) {} }
         function saveTables() { try { localStorage.setItem(STORAGE_KEYS.tables, JSON.stringify(tables)); } catch (e) {} }
+
+        // ------------------------------------------------------------------
+        // GÖRÜNÜM & KİMLİK DOĞRULAMA YÖNETİMİ
+        // ------------------------------------------------------------------
+        function switchView(viewName) {
+            const publicView = document.getElementById('view-public');
+            const adminView = document.getElementById('view-admin');
+            const pubBtn = document.getElementById('nav-public-btn');
+            const admBtn = document.getElementById('nav-admin-btn');
+
+            if (viewName === 'admin') {
+                publicView?.classList.add('hidden');
+                adminView?.classList.remove('hidden');
+                pubBtn?.classList.remove('bg-white/25');
+                admBtn?.classList.add('ring-2', 'ring-white/60');
+                updateAuthUI();
+            } else {
+                adminView?.classList.add('hidden');
+                publicView?.classList.remove('hidden');
+                admBtn?.classList.remove('ring-2', 'ring-white/60');
+                renderPublicTables();
+            }
+        }
+
+        function updateAuthUI() {
+            const loginBox = document.getElementById('admin-login-box');
+            const dashboard = document.getElementById('admin-dashboard');
+            const logoutBtn = document.getElementById('nav-logout-btn');
+            const badge = document.getElementById('current-user-badge');
+            const usersTab = document.getElementById('subtab-users');
+            const holidaysTab = document.getElementById('subtab-holidays');
+
+            if (!currentUser) {
+                loginBox?.classList.remove('hidden');
+                dashboard?.classList.add('hidden');
+                logoutBtn?.classList.add('hidden');
+                return;
+            }
+
+            loginBox?.classList.add('hidden');
+            dashboard?.classList.remove('hidden');
+            logoutBtn?.classList.remove('hidden');
+
+            const isAdmin = currentUser.role === 'admin';
+            if (badge) badge.textContent = `${currentUser.username} (${currentUser.role})`;
+            usersTab?.classList.toggle('hidden', !isAdmin);
+            holidaysTab?.classList.toggle('hidden', !isAdmin);
+
+            switchAdminSubTab('tables');
+        }
+
+        function getSubjectLevel(subjectName) {
+            const norm = normalizeTr(subjectName);
+            const highSchoolSubjects = ['FİZİK', 'KİMYA', 'BİYOLOJİ', 'TÜRK DİLİ VE EDEBİYATI', 'TARİH', 'COĞRAFYA'];
+            if (highSchoolSubjects.some(s => norm.includes(s))) return 'Ortaöğretim';
+            return 'Ortaokul';
+        }
+
+        function renderPublicTables() {
+            const grid = document.getElementById('public-tables-grid');
+            const detail = document.getElementById('public-table-detail');
+            if (!grid) return;
+
+            const levelFilter = document.getElementById('filter-level')?.value || '';
+            const gradeFilter = document.getElementById('filter-grade')?.value || '';
+            const subjectFilter = document.getElementById('filter-subject')?.value || '';
+
+            const filtered = tables.filter(t => {
+                const level = t.level || getSubjectLevel(t.subject);
+                if (levelFilter && level !== levelFilter) return false;
+                if (gradeFilter && String(t.grade) !== String(gradeFilter)) return false;
+                if (subjectFilter && normalizeTr(t.subject) !== normalizeTr(subjectFilter)) return false;
+                return true;
+            });
+
+            if (activePublicTableId) {
+                const selected = tables.find(t => t.id === activePublicTableId);
+                if (selected) {
+                    renderPublicTableDetail(selected);
+                    return;
+                }
+                activePublicTableId = null;
+            }
+
+            detail?.classList.add('hidden');
+            grid.classList.remove('hidden');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                        Seçilen filtrelere uygun yayınlanmış tablo bulunamadı.
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(t => {
+                const totalQuestions = (t.rows || []).reduce((sum, r) => {
+                    return sum + (Number(r.sen1) || 0) + (Number(r.sen2) || 0) + (Number(r.sen3) || 0) + (Number(r.sen4) || 0) + (Number(r.sen5) || 0);
+                }, 0);
+                const level = t.level || getSubjectLevel(t.subject);
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-meb-blue transition">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(level)}</span>
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(t.grade)}. Sınıf</span>
+                            </div>
+                            <h3 class="font-extrabold text-meb-navy text-base">${escapeHtml(t.subject)}</h3>
+                            <p class="text-xs text-slate-500">${escapeHtml(t.term || 'Yazılı Sınavı')} • ${(t.rows || []).length} kazanım • ${totalQuestions} soru</p>
+                        </div>
+                        <button type="button" onclick="openPublicTableDetail('${escapeHtml(t.id)}')"
+                            class="w-full py-2.5 rounded-xl bg-meb-navy hover:bg-meb-blue text-white text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-eye"></i> Tabloyu Görüntüle
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        function openPublicTableDetail(tableId) {
+            const table = tables.find(t => t.id === tableId);
+            if (!table) return;
+            activePublicTableId = tableId;
+            renderPublicTableDetail(table);
+        }
+
+        function renderPublicTableDetail(table) {
+            const grid = document.getElementById('public-tables-grid');
+            const detail = document.getElementById('public-table-detail');
+            const title = document.getElementById('detail-title');
+            const subtitle = document.getElementById('detail-subtitle');
+            const tbody = document.getElementById('detail-tbody');
+            if (!detail || !tbody) return;
+
+            grid?.classList.add('hidden');
+            detail.classList.remove('hidden');
+
+            const level = table.level || getSubjectLevel(table.subject);
+            if (title) title.textContent = `${level} ${table.grade}. Sınıf — ${table.subject}`;
+            if (subtitle) subtitle.textContent = `${table.term || 'Konu Soru Dağılım Tablosu'} • Güncelleme: ${table.updatedAt || '-'}`;
+
+            const visibleRows = (table.rows || []).filter(r => {
+                const total = (Number(r.sen1) || 0) + (Number(r.sen2) || 0) + (Number(r.sen3) || 0) + (Number(r.sen4) || 0) + (Number(r.sen5) || 0);
+                return total > 0;
+            });
+
+            if (visibleRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="border border-slate-300 px-4 py-6 text-center text-slate-500">Bu tabloda soru dağılımı girilmiş satır bulunmuyor.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = visibleRows.map(r => `
+                <tr>
+                    <td class="border border-slate-300 px-3 py-2">${escapeHtml(r.unit)}</td>
+                    <td class="border border-slate-300 px-3 py-2">${escapeHtml(r.topic || '-')}</td>
+                    <td class="border border-slate-300 px-3 py-2">${escapeHtml(r.text)}</td>
+                    <td class="border border-slate-300 px-2 py-2 text-center font-semibold">${Number(r.sen1) || 0}</td>
+                    <td class="border border-slate-300 px-2 py-2 text-center font-semibold">${Number(r.sen2) || 0}</td>
+                    <td class="border border-slate-300 px-2 py-2 text-center font-semibold">${Number(r.sen3) || 0}</td>
+                    <td class="border border-slate-300 px-2 py-2 text-center font-semibold">${Number(r.sen4) || 0}</td>
+                    <td class="border border-slate-300 px-2 py-2 text-center font-semibold">${Number(r.sen5) || 0}</td>
+                </tr>`).join('');
+        }
+
+        function closePublicTableDetail() {
+            activePublicTableId = null;
+            renderPublicTables();
+        }
 
         // ------------------------------------------------------------------
         // SUPABASE SENKRONİZASYON (Eylül -> Haziran Artan Sıra)
@@ -506,9 +704,10 @@
         async function syncAllFromSupabase(notifySuccess = false) {
             if (!supabaseClient) return;
             try {
-                const [uRes, sRes, oRes, hRes, tRes, rRes] = await Promise.all([
+                const [uRes, sRes, ssRes, oRes, hRes, tRes, rRes] = await Promise.all([
                     supabaseClient.from('users').select('*'),
                     supabaseClient.from('subjects').select('*').order('name', { ascending: true }),
+                    supabaseClient.from('sub_subjects').select('*, subjects(name)').order('name', { ascending: true }),
                     supabaseClient.from('outcomes').select('*').order('id', { ascending: true }),
                     supabaseClient.from('holidays').select('*').order('id', { ascending: true }),
                     supabaseClient.from('ksdt_tables').select('*').order('id', { ascending: false }),
@@ -522,6 +721,17 @@
                 if (!sRes.error && Array.isArray(sRes.data) && sRes.data.length > 0) {
                     subjects = sRes.data.map(s => s.name);
                     saveSubjects();
+                }
+                if (!ssRes.error && Array.isArray(ssRes.data)) {
+                    const subjMap = new Map((sRes.data || []).map(s => [s.id, s.name]));
+                    subSubjects = ssRes.data.map(ss => ({
+                        id: String(ss.id),
+                        dbId: ss.id,
+                        parentId: ss.parent_subject_id,
+                        parentName: (ss.subjects && ss.subjects.name) || subjMap.get(ss.parent_subject_id) || '',
+                        name: ss.name
+                    }));
+                    saveSubSubjects();
                 }
                 if (!oRes.error && Array.isArray(oRes.data)) {
                     outcomes = oRes.data.map(o => ({
@@ -573,6 +783,7 @@
                 if (currentUser) {
                     renderAdminList();
                     renderSubjectsList();
+                    renderSubSubjectsList();
                     renderOutcomesList();
                     renderUsersList();
                     renderHolidaysList();
@@ -613,47 +824,22 @@
         }
 
         function populateSubjectSelects() {
+            const allCourseNames = Array.from(new Set([...subjects, ...subSubjects.map(ss => ss.name).filter(Boolean)]));
             const ids = ['filter-subject', 'editor-subject', 'outcome-subject'];
             ids.forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 const current = el.value;
                 const prefix = id === 'filter-subject' ? '<option value="">Tümü</option>' : '';
-                el.innerHTML = prefix + subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+                el.innerHTML = prefix + allCourseNames.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
                 if (current) el.value = current;
             });
-        }
 
-        // ------------------------------------------------------------------
-        // GÖRÜNÜM & OTURUM YÖNETİMİ
-        // ------------------------------------------------------------------
-        function switchView(view) {
-            document.getElementById('view-public').classList.toggle('hidden', view !== 'public');
-            document.getElementById('view-admin').classList.toggle('hidden', view !== 'admin');
-            if (view === 'admin') updateAuthUI();
-        }
-
-        function updateAuthUI() {
-            const loginBox = document.getElementById('admin-login-box');
-            const dash = document.getElementById('admin-dashboard');
-            const logoutBtn = document.getElementById('nav-logout-btn');
-            const badge = document.getElementById('current-user-badge');
-            const usersTab = document.getElementById('subtab-users');
-            const holidaysTab = document.getElementById('subtab-holidays');
-
-            if (currentUser) {
-                loginBox.classList.add('hidden');
-                dash.classList.remove('hidden');
-                logoutBtn.classList.remove('hidden');
-                badge.textContent = `${currentUser.username} (${currentUser.role})`;
-                const isAdmin = currentUser.role === 'admin';
-                usersTab.classList.toggle('hidden', !isAdmin);
-                holidaysTab.classList.toggle('hidden', !isAdmin);
-                switchAdminSubTab('tables');
-            } else {
-                loginBox.classList.remove('hidden');
-                dash.classList.add('hidden');
-                logoutBtn.classList.add('hidden');
+            const parentSel = document.getElementById('sub-subject-parent');
+            if (parentSel) {
+                const curParent = parentSel.value;
+                parentSel.innerHTML = subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+                if (curParent && subjects.includes(curParent)) parentSel.value = curParent;
             }
         }
 
@@ -707,214 +893,195 @@
             document.getElementById('btn-new-table-shortcut').classList.toggle('hidden', tab !== 'tables');
 
             if (tab === 'tables') renderAdminList();
-            if (tab === 'subjects') { renderSubjectsList(); renderOutcomesList(); }
+            if (tab === 'subjects') { renderSubjectsList(); renderSubSubjectsList(); renderOutcomesList(); }
             if (tab === 'users') renderUsersList();
             if (tab === 'holidays') renderHolidaysList();
         }
 
         // ------------------------------------------------------------------
-        // HERKESE AÇIK TABLOLAR
-        // ------------------------------------------------------------------
-        function renderPublicTables() {
-            const grid = document.getElementById('public-tables-grid');
-            const level = document.getElementById('filter-level').value;
-            const grade = document.getElementById('filter-grade').value;
-            const subject = document.getElementById('filter-subject').value;
-            const filtered = tables.filter(t =>
-                (!level || t.level === level) &&
-                (!grade || String(t.grade) === grade) &&
-                (!subject || t.subject === subject)
-            );
-            if (filtered.length === 0) {
-                grid.innerHTML = `<div class="col-span-full p-8 text-center text-sm text-slate-400 bg-white rounded-2xl border border-slate-200">Uygun tablo bulunamadı.</div>`;
-                return;
-            }
-            grid.innerHTML = filtered.map(t => `
-                <div onclick="openPublicTableDetail('${t.id}')" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:border-meb-blue hover:shadow-md cursor-pointer transition">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(t.level)}</span>
-                        <span class="text-[11px] font-bold text-slate-400">${escapeHtml(t.updatedAt || '')}</span>
-                    </div>
-                    <h3 class="font-extrabold text-meb-navy text-base">${escapeHtml(t.grade)}. Sınıf ${escapeHtml(t.subject)}</h3>
-                    <p class="text-xs text-slate-500 mt-1">${escapeHtml(t.term)}</p>
-                </div>`).join('');
-        }
-
-        function openPublicTableDetail(id) {
-            const t = tables.find(x => x.id === id);
-            if (!t) return;
-            document.getElementById('public-tables-grid').classList.add('hidden');
-            document.getElementById('public-table-detail').classList.remove('hidden');
-            document.getElementById('detail-title').textContent = `${t.level} ${t.grade}. Sınıf ${t.subject}`;
-            document.getElementById('detail-subtitle').textContent = `${t.term} Konu Soru Dağılım Tablosu`;
-            document.getElementById('detail-tbody').innerHTML = (t.rows || []).map(r => `
-                <tr>
-                    <td class="border border-slate-300 px-3 py-2 font-semibold">${escapeHtml(r.unit)}</td>
-                    <td class="border border-slate-300 px-3 py-2">${escapeHtml(r.topic || '')}</td>
-                    <td class="border border-slate-300 px-3 py-2">${escapeHtml(r.text)}</td>
-                    <td class="border border-slate-300 px-2 py-2 text-center font-bold">${r.sen1 || 0}</td>
-                    <td class="border border-slate-300 px-2 py-2 text-center font-bold">${r.sen2 || 0}</td>
-                    <td class="border border-slate-300 px-2 py-2 text-center font-bold">${r.sen3 || 0}</td>
-                    <td class="border border-slate-300 px-2 py-2 text-center font-bold">${r.sen4 || 0}</td>
-                    <td class="border border-slate-300 px-2 py-2 text-center font-bold">${r.sen5 || 0}</td>
-                </tr>`).join('');
-        }
-
-        function closePublicTableDetail() {
-            document.getElementById('public-table-detail').classList.add('hidden');
-            document.getElementById('public-tables-grid').classList.remove('hidden');
-        }
-
-        // ------------------------------------------------------------------
-        // KAZANIM HAVUZU (CRUD + SUPABASE)
-        // ------------------------------------------------------------------
-        async function handleAddOutcome(event) {
-            event.preventDefault();
-            const editId = document.getElementById('edit-outcome-id').value;
-            const subject = document.getElementById('outcome-subject').value;
-            const grade = document.getElementById('outcome-grade').value;
-            const month = document.getElementById('outcome-month').value.trim();
-            const week = document.getElementById('outcome-week').value.trim();
-            const unit = document.getElementById('outcome-unit').value.trim();
-            const topic = document.getElementById('outcome-topic').value.trim();
-            const text = document.getElementById('outcome-text').value.trim();
-            if (!subject || !unit || !topic || !text) return;
-
-            if (editId) {
-                const idx = outcomes.findIndex(o => o.id === editId);
-                if (idx !== -1) {
-                    const target = outcomes[idx];
-                    if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
-                        const { error } = await supabaseClient.from('outcomes').update({
-                            subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text
-                        }).eq('id', target.dbId || parseInt(target.id, 10));
-                        if (error) {
-                            showToast('Veritabanında güncellenemedi: ' + error.message, 'danger');
-                            return;
-                        }
-                    }
-                    outcomes[idx] = { ...target, subject, grade, month, week, unit, topic, text };
-                    saveOutcomes();
-                }
-                resetOutcomeForm();
-                renderOutcomesList();
-                showToast('Kazanım güncellendi.', 'success');
-                return;
-            }
-
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('outcomes').insert([{
-                    subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text
-                }]).select('*').single();
-                if (error) {
-                    showToast('Veritabanına kaydedilemedi: ' + error.message, 'danger');
-                    return;
-                }
-                outcomes.push({
-                    id: String(data.id), dbId: data.id,
-                    subject: data.subject_name, grade: String(data.grade),
-                    month: data.month || '', week: data.week || '',
-                    unit: data.unit, topic: data.topic || '', text: data.outcome_text
-                });
-            } else {
-                outcomes.push({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
-            }
-            saveOutcomes();
-            resetOutcomeForm();
-            renderOutcomesList();
-            showToast('Kazanım eklendi.', 'success');
-        }
-
-        function editOutcome(id) {
-            const o = outcomes.find(x => x.id === id);
-            if (!o) return;
-            document.getElementById('edit-outcome-id').value = o.id;
-            document.getElementById('outcome-subject').value = o.subject;
-            document.getElementById('outcome-grade').value = o.grade;
-            document.getElementById('outcome-month').value = o.month || '';
-            document.getElementById('outcome-week').value = o.week || '';
-            document.getElementById('outcome-unit').value = o.unit;
-            document.getElementById('outcome-topic').value = o.topic || '';
-            document.getElementById('outcome-text').value = o.text;
-            document.getElementById('outcome-submit-btn').textContent = 'Güncelle';
-            document.getElementById('outcome-cancel-btn').classList.remove('hidden');
-        }
-
-        function resetOutcomeForm() {
-            document.getElementById('edit-outcome-id').value = '';
-            document.getElementById('outcome-month').value = '';
-            document.getElementById('outcome-week').value = '';
-            document.getElementById('outcome-unit').value = '';
-            document.getElementById('outcome-topic').value = '';
-            document.getElementById('outcome-text').value = '';
-            document.getElementById('outcome-submit-btn').textContent = '+ Kazanım Ekle';
-            document.getElementById('outcome-cancel-btn').classList.add('hidden');
-        }
-
-        async function deleteOutcome(id) {
-            const target = outcomes.find(o => o.id === id);
-            if (supabaseClient && target && (target.dbId || /^\d+$/.test(String(id)))) {
-                const { error } = await supabaseClient.from('outcomes').delete().eq('id', target.dbId || parseInt(id, 10));
-                if (error) { showToast('Silinemedi: ' + error.message, 'danger'); return; }
-            }
-            outcomes = outcomes.filter(o => o.id !== id);
-            saveOutcomes();
-            renderOutcomesList();
-            showToast('Kazanım silindi.', 'danger');
-        }
-
-        function renderOutcomesList() {
-            const container = document.getElementById('outcomes-list-container');
-            const badge = document.getElementById('outcomes-total-badge');
-            if (!container || !badge) return;
-            const filtered = (currentUser && currentUser.role !== 'admin')
-                ? outcomes.filter(o => normalizeTr(o.subject) === normalizeTr(currentUser.username))
-                : outcomes;
-            badge.textContent = `${filtered.length} Kazanım`;
-            if (filtered.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı kazanım bulunmuyor. Yukarıdaki formdan ekleyebilirsiniz.</div>`;
-                return;
-            }
-            container.innerHTML = filtered.map(o => `
-                <div class="p-4 flex items-start justify-between gap-3 hover:bg-slate-50 transition">
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-meb-blue">${escapeHtml(o.subject)}</span>
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(o.grade)}. Sınıf</span>
-                            ${o.month ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(o.month)}</span>` : ''}
-                            ${o.week ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(o.week)}</span>` : ''}
-                            <span class="text-xs font-bold text-meb-navy">${escapeHtml(o.unit)}</span>
-                            ${o.topic ? `<span class="text-xs font-bold text-meb-red">• ${escapeHtml(o.topic)}</span>` : ''}
-                        </div>
-                        <p class="text-sm text-slate-700">${escapeHtml(o.text)}</p>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="editOutcome('${o.id}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition"><i class="fa-solid fa-pen text-xs"></i></button>
-                        <button type="button" onclick="deleteOutcome('${o.id}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                    </div>
-                </div>`).join('');
-        }
-
-        // ------------------------------------------------------------------
-        // DERS & KULLANICI & TATİL YÖNETİMİ
+        // DERS & ALT DERS & KULLANICI & TATİL YÖNETİMİ
         // ------------------------------------------------------------------
         async function handleAddSubject(e) {
             e.preventDefault();
+            const oldName = document.getElementById('edit-subject-old-name').value;
             const name = document.getElementById('new-subject-name').value.trim();
-            if (!name || subjects.includes(name)) return;
-            if (supabaseClient) await supabaseClient.from('subjects').insert([{ name }]);
+            const levelValue = document.getElementById('new-subject-level')?.value || 'ortaokul';
+            if (!name) return;
+
+            if (oldName) {
+                if (oldName !== name && subjects.includes(name)) {
+                    showToast('Bu isimde bir ders zaten var.', 'warning');
+                    return;
+                }
+                if (supabaseClient) {
+                    const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
+                    if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                }
+                subjects = subjects.map(s => (s === oldName ? name : s));
+                subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
+                saveSubjects();
+                saveSubSubjects();
+                populateSubjectSelects();
+                renderSubjectsList();
+                renderSubSubjectsList();
+                resetSubjectForm();
+                showToast(`"${name}" olarak güncellendi.`, 'success');
+                return;
+            }
+
+            if (subjects.includes(name)) {
+                showToast('Bu ders zaten kayıtlı.', 'warning');
+                return;
+            }
+            if (supabaseClient) {
+                const { error } = await supabaseClient.from('subjects').insert([{ name }]);
+                if (error) { showToast('Ders eklenemedi: ' + error.message, 'danger'); return; }
+            }
+
+            // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) oluştur
+            const existsUser = users.some(u => u.role === levelValue && normalizeTr(u.username) === normalizeTr(name));
+            if (!existsUser) {
+                const defaultPass = '123456';
+                if (supabaseClient) {
+                    const { data: uData, error: uErr } = await supabaseClient
+                        .from('users')
+                        .insert([{ role: levelValue, username: name, password: defaultPass }])
+                        .select('*')
+                        .single();
+                    if (!uErr && uData) {
+                        users.push({ id: uData.id, role: uData.role, username: uData.username, password: uData.password });
+                    } else {
+                        users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                    }
+                } else {
+                    users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                }
+                saveUsers();
+                populateLoginUsers();
+                renderUsersList();
+            }
+
             subjects.push(name);
+            subjects.sort((a, b) => a.localeCompare(b, 'tr'));
             saveSubjects();
             populateSubjectSelects();
             renderSubjectsList();
+            renderSubSubjectsList();
             document.getElementById('new-subject-name').value = '';
-            showToast(`"${name}" dersi eklendi.`, 'success');
+            showToast(`"${name}" dersi ve kullanıcı hesabı (şifre: 123456) oluşturuldu.`, 'success');
+        }
+
+        function editSubject(name) {
+            document.getElementById('edit-subject-old-name').value = name;
+            document.getElementById('new-subject-name').value = name;
+            document.getElementById('subject-form-title').textContent = 'Ana Dersi Düzenle';
+            document.getElementById('subject-submit-btn').textContent = 'Güncelle';
+            document.getElementById('subject-cancel-btn').classList.remove('hidden');
+        }
+
+        function resetSubjectForm() {
+            document.getElementById('edit-subject-old-name').value = '';
+            document.getElementById('new-subject-name').value = '';
+            document.getElementById('subject-form-title').textContent = 'Ana Ders Yönetimi';
+            document.getElementById('subject-submit-btn').textContent = '+ Ders Ekle';
+            document.getElementById('subject-cancel-btn').classList.add('hidden');
+        }
+
+        async function deleteSubject(name) {
+            if (supabaseClient) {
+                const { error } = await supabaseClient.from('subjects').delete().eq('name', name);
+                if (error) { showToast('Ders silinemedi: ' + error.message, 'danger'); return; }
+            }
+            subjects = subjects.filter(s => s !== name);
+            subSubjects = subSubjects.filter(ss => ss.parentName !== name);
+            saveSubjects();
+            saveSubSubjects();
+            populateSubjectSelects();
+            renderSubjectsList();
+            renderSubSubjectsList();
+            showToast(`"${name}" dersi silindi.`, 'danger');
         }
 
         function renderSubjectsList() {
             const el = document.getElementById('subjects-list-container');
+            const badge = document.getElementById('subjects-total-badge');
+            if (badge) badge.textContent = `${subjects.length} Ders`;
             if (!el) return;
-            el.innerHTML = subjects.map(s => `<span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-meb-navy">${escapeHtml(s)}</span>`).join('');
+            el.innerHTML = subjects.map(s => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(s)}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="editSubject('${escapeHtml(s).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                            <i class="fa-solid fa-pen text-[11px]"></i>
+                        </button>
+                        <button type="button" onclick="deleteSubject('${escapeHtml(s).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-[11px]"></i>
+                        </button>
+                    </div>
+                </div>`).join('');
+        }
+
+        async function handleAddSubSubject(e) {
+            e.preventDefault();
+            const parentName = document.getElementById('sub-subject-parent').value;
+            const name = document.getElementById('new-sub-subject-name').value.trim();
+            if (!parentName || !name) return;
+
+            let parentId = null;
+            if (supabaseClient) {
+                const { data: parentRow } = await supabaseClient.from('subjects').select('id').eq('name', parentName).single();
+                if (parentRow) parentId = parentRow.id;
+                if (parentId) {
+                    const { data, error } = await supabaseClient.from('sub_subjects')
+                        .insert([{ parent_subject_id: parentId, name }])
+                        .select('*')
+                        .single();
+                    if (error) { showToast('Alt ders eklenemedi: ' + error.message, 'danger'); return; }
+                    subSubjects.push({ id: String(data.id), dbId: data.id, parentId, parentName, name: data.name });
+                } else {
+                    subSubjects.push({ id: 'sub-' + Date.now(), parentId: null, parentName, name });
+                }
+            } else {
+                subSubjects.push({ id: 'sub-' + Date.now(), parentId: null, parentName, name });
+            }
+
+            saveSubSubjects();
+            populateSubjectSelects();
+            renderSubSubjectsList();
+            document.getElementById('new-sub-subject-name').value = '';
+            showToast(`"${name}" alt dersi eklendi.`, 'success');
+        }
+
+        async function deleteSubSubject(id) {
+            const target = subSubjects.find(ss => ss.id === id);
+            if (supabaseClient && target && (target.dbId || /^\d+$/.test(String(id)))) {
+                const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', target.dbId || parseInt(id, 10));
+                if (error) { showToast('Alt ders silinemedi: ' + error.message, 'danger'); return; }
+            }
+            subSubjects = subSubjects.filter(ss => ss.id !== id);
+            saveSubSubjects();
+            populateSubjectSelects();
+            renderSubSubjectsList();
+            showToast('Alt ders silindi.', 'danger');
+        }
+
+        function renderSubSubjectsList() {
+            const el = document.getElementById('sub-subjects-list-container');
+            if (!el) return;
+            if (subSubjects.length === 0) {
+                el.innerHTML = `<p class="text-xs text-slate-400">Henüz alt ders eklenmemiş.</p>`;
+                return;
+            }
+            el.innerHTML = subSubjects.map(ss => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50/50 border border-blue-100">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-bold px-2 py-0.5 rounded-full bg-meb-navy text-white">${escapeHtml(ss.parentName)}</span>
+                        <span class="font-bold text-meb-navy">${escapeHtml(ss.name)}</span>
+                    </div>
+                    <button type="button" onclick="deleteSubSubject('${ss.id}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                    </button>
+                </div>`).join('');
         }
 
         async function handleAddUser(e) {
@@ -1075,6 +1242,148 @@
                         <span class="text-sm font-bold text-meb-navy">${escapeHtml(h.label)}</span>
                     </div>
                     <button type="button" onclick="deleteHoliday('${h.id}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                </div>`).join('');
+        }
+
+        // ------------------------------------------------------------------
+        // KAZANIM HAVUZU (EKLE / DÜZENLE / SİL / LİSTELE)
+        // ------------------------------------------------------------------
+        async function handleAddOutcome(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-outcome-id')?.value || '';
+            const subject = document.getElementById('outcome-subject')?.value || '';
+            const grade = document.getElementById('outcome-grade')?.value || '5';
+            const month = (document.getElementById('outcome-month')?.value || '').trim();
+            const week = (document.getElementById('outcome-week')?.value || '').trim();
+            const unit = (document.getElementById('outcome-unit')?.value || '').trim();
+            const topic = (document.getElementById('outcome-topic')?.value || '').trim();
+            const text = (document.getElementById('outcome-text')?.value || '').trim();
+
+            if (!subject || !unit || !topic || !text) {
+                showToast('Lütfen zorunlu kazanım alanlarını doldurun.', 'warning');
+                return;
+            }
+
+            if (editId) {
+                const idx = outcomes.findIndex(o => String(o.id) === String(editId));
+                if (idx !== -1) {
+                    const target = outcomes[idx];
+                    if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
+                        const dbKey = target.dbId || parseInt(target.id, 10);
+                        const { error } = await supabaseClient.from('outcomes')
+                            .update({ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text })
+                            .eq('id', dbKey);
+                        if (error) { showToast('Kazanım güncellenemedi: ' + error.message, 'danger'); return; }
+                    }
+                    outcomes[idx] = { ...target, subject, grade: String(grade), month, week, unit, topic, text };
+                    saveOutcomes();
+                    renderOutcomesList();
+                    resetOutcomeForm();
+                    showToast('Kazanım güncellendi.', 'success');
+                }
+                return;
+            }
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient.from('outcomes')
+                    .insert([{ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text }])
+                    .select('*')
+                    .single();
+                if (error) { showToast('Kazanım eklenemedi: ' + error.message, 'danger'); return; }
+                outcomes.push({
+                    id: String(data.id),
+                    dbId: data.id,
+                    subject: data.subject_name || subject,
+                    grade: String(data.grade || grade),
+                    month: data.month || month,
+                    week: data.week || week,
+                    unit: data.unit || unit,
+                    topic: data.topic || topic,
+                    text: data.outcome_text || text
+                });
+            } else {
+                outcomes.push({ id: 'out-' + Date.now(), subject, grade: String(grade), month, week, unit, topic, text });
+            }
+
+            saveOutcomes();
+            renderOutcomesList();
+            resetOutcomeForm();
+            showToast('Kazanım havuza eklendi.', 'success');
+        }
+
+        function editOutcome(id) {
+            const o = outcomes.find(x => String(x.id) === String(id));
+            if (!o) return;
+            document.getElementById('edit-outcome-id').value = String(o.id);
+            document.getElementById('outcome-subject').value = o.subject;
+            document.getElementById('outcome-grade').value = String(o.grade || '5');
+            document.getElementById('outcome-month').value = o.month || '';
+            document.getElementById('outcome-week').value = o.week || '';
+            document.getElementById('outcome-unit').value = o.unit || '';
+            document.getElementById('outcome-topic').value = o.topic || '';
+            document.getElementById('outcome-text').value = o.text || '';
+            document.getElementById('outcome-submit-btn').textContent = 'Kazanımı Güncelle';
+            document.getElementById('outcome-cancel-btn')?.classList.remove('hidden');
+        }
+
+        function resetOutcomeForm() {
+            const editEl = document.getElementById('edit-outcome-id');
+            if (editEl) editEl.value = '';
+            ['outcome-month', 'outcome-week', 'outcome-unit', 'outcome-topic', 'outcome-text'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            const submitBtn = document.getElementById('outcome-submit-btn');
+            if (submitBtn) submitBtn.textContent = '+ Kazanım Ekle';
+            document.getElementById('outcome-cancel-btn')?.classList.add('hidden');
+        }
+
+        async function deleteOutcome(id) {
+            const target = outcomes.find(o => String(o.id) === String(id));
+            if (!target) return;
+            if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
+                const dbKey = target.dbId || parseInt(target.id, 10);
+                const { error } = await supabaseClient.from('outcomes').delete().eq('id', dbKey);
+                if (error) { showToast('Kazanım silinemedi: ' + error.message, 'danger'); return; }
+            }
+            outcomes = outcomes.filter(o => String(o.id) !== String(id));
+            saveOutcomes();
+            renderOutcomesList();
+            showToast('Kazanım silindi.', 'danger');
+        }
+
+        function renderOutcomesList() {
+            const container = document.getElementById('outcomes-list-container');
+            const badge = document.getElementById('outcomes-total-badge');
+            if (badge) badge.textContent = `${outcomes.length} Kazanım`;
+            if (!container) return;
+
+            if (outcomes.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı kazanım bulunmuyor. Yukarıdaki formdan ekleyebilirsiniz.</div>`;
+                return;
+            }
+
+            container.innerHTML = outcomes.map(o => `
+                <div class="p-4 flex items-start justify-between gap-3 hover:bg-slate-50 transition">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(o.subject)}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(o.grade)}. Sınıf</span>
+                            ${o.month ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(o.month)}</span>` : ''}
+                            ${o.week ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(o.week)}</span>` : ''}
+                            <span class="text-meb-navy">${escapeHtml(o.unit)}</span>
+                            ${o.topic ? `<span class="text-meb-red">• ${escapeHtml(o.topic)}</span>` : ''}
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(o.text)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="editOutcome('${escapeHtml(String(o.id))}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteOutcome('${escapeHtml(String(o.id))}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
                 </div>`).join('');
         }
 
