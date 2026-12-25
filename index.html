@@ -372,6 +372,19 @@
 
                 <!-- ALT GÖRÜNÜM: KULLANICILAR (SADECE YÖNETİCİ) -->
                 <div id="admin-subview-users" class="hidden space-y-6">
+                    <form onsubmit="handleAddUser(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                        <h3 class="font-extrabold text-meb-navy text-base mb-3">Yeni Kullanıcı Ekle</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <select id="new-user-role" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                                <option value="ortaokul">Ortaokul</option>
+                                <option value="ortaogretim">Ortaöğretim</option>
+                                <option value="admin">Yönetici (Admin)</option>
+                            </select>
+                            <input id="new-user-name" type="text" required placeholder="Kullanıcı / Ders Adı" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <input id="new-user-pass" type="text" required placeholder="Şifre" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-meb-navy text-white text-sm font-bold">+ Kullanıcı Ekle</button>
+                        </div>
+                    </form>
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="p-4 border-b border-slate-100">
                             <h3 class="font-extrabold text-meb-navy text-base">Kayıtlı Kullanıcılar</h3>
@@ -900,6 +913,28 @@
             el.innerHTML = subjects.map(s => `<span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-meb-navy">${escapeHtml(s)}</span>`).join('');
         }
 
+        async function handleAddUser(e) {
+            e.preventDefault();
+            if (!currentUser || currentUser.role !== 'admin') return;
+            const role = document.getElementById('new-user-role').value;
+            const username = document.getElementById('new-user-name').value.trim();
+            const password = document.getElementById('new-user-pass').value.trim();
+            if (!username || !password) return;
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient.from('users').insert([{ role, username, password }]).select('*').single();
+                if (error) { showToast('Kullanıcı eklenemedi: ' + error.message, 'danger'); return; }
+                users.push({ id: data.id, role: data.role, username: data.username, password: data.password });
+            } else {
+                users.push({ role, username, password });
+            }
+            saveUsers();
+            populateLoginUsers();
+            renderUsersList();
+            document.getElementById('new-user-name').value = '';
+            document.getElementById('new-user-pass').value = '';
+            showToast('Kullanıcı eklendi.', 'success');
+        }
+
         function renderUsersList() {
             const el = document.getElementById('users-list-container');
             if (!el) return;
@@ -965,7 +1000,7 @@
         }
 
         // ------------------------------------------------------------------
-        // TABLO OLUŞTURMA / DÜZENLEME
+        // TABLO OLUŞTURMA / DÜZENLEME / SİLME
         // ------------------------------------------------------------------
         function renderAdminList() {
             const list = document.getElementById('admin-tables-list');
@@ -981,8 +1016,24 @@
                         <p class="font-bold text-meb-navy text-sm">${escapeHtml(t.level)} ${escapeHtml(t.grade)}. Sınıf ${escapeHtml(t.subject)}</p>
                         <p class="text-xs text-slate-500">${escapeHtml(t.term)} • ${(t.rows || []).length} satır</p>
                     </div>
-                    <button onclick="openTableEditor('${t.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-meb-blue text-xs font-bold hover:bg-meb-blue hover:text-white transition">Düzenle</button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openTableEditor('${t.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-meb-blue text-xs font-bold hover:bg-meb-blue hover:text-white transition">Düzenle</button>
+                        <button onclick="deleteTable('${t.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-meb-red text-xs font-bold hover:bg-meb-red hover:text-white transition">Sil</button>
+                    </div>
                 </div>`).join('');
+        }
+
+        async function deleteTable(id) {
+            const target = tables.find(t => t.id === id);
+            if (supabaseClient && target && target.dbId) {
+                const { error } = await supabaseClient.from('ksdt_tables').delete().eq('id', target.dbId);
+                if (error) { showToast('Tablo silinemedi: ' + error.message, 'danger'); return; }
+            }
+            tables = tables.filter(t => t.id !== id);
+            saveTables();
+            renderAdminList();
+            renderPublicTables();
+            showToast('Tablo silindi.', 'danger');
         }
 
         function openTableEditor(id = '') {
