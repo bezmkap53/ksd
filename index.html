@@ -729,7 +729,7 @@
                     supabaseClient.from('users').select('id, role, username, password').order('id'),
                     supabaseClient.from('subjects').select('id, name').order('id'),
                     supabaseClient.from('sub_subjects').select('id, parent_subject_id, name').order('id'),
-                    supabaseClient.from('outcomes').select('*').order('id', { ascending: false }),
+                    supabaseClient.from('outcomes').select('*').order('id', { ascending: true }),
                     supabaseClient.from('ksdt_tables').select('id, external_id, level, grade, subject_name, term, updated_at').order('id', { ascending: false }),
                     supabaseClient.from('ksdt_table_rows').select('id, table_id, sort_order, unit, topic, outcome_text, sen1, sen2, sen3, sen4, sen5').order('sort_order')
                 ]);
@@ -1238,7 +1238,7 @@
                     showToast('Veritabanına kaydedilemedi: ' + error.message, 'danger');
                     return;
                 }
-                outcomes.unshift({
+                outcomes.push({
                     id: String(data.id),
                     dbId: data.id,
                     subject: data.subject_name || subject,
@@ -1250,7 +1250,7 @@
                     text: data.outcome_text || text
                 });
             } else {
-                outcomes.unshift({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
+                outcomes.push({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
             }
             saveOutcomes();
             document.getElementById('outcome-topic').value = '';
