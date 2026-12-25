@@ -615,6 +615,7 @@
                 adminView?.classList.remove('hidden');
                 pubBtn?.classList.remove('bg-white/25');
                 admBtn?.classList.add('ring-2', 'ring-white/60');
+                populateLoginUsers();
                 updateAuthUI();
             } else {
                 adminView?.classList.add('hidden');
@@ -934,15 +935,35 @@
             const role = normalizeRoleKey(roleEl.value);
             const previousValue = userEl.value;
 
-            if (!Array.isArray(users) || users.length === 0) {
-                users = [{ role: 'admin', username: 'admin', password: '123456' }];
-            }
+            const fallbackUsers = [
+                { role: 'admin', username: 'admin', password: '123456' },
+                { role: 'ortaokul', username: 'Matematik', password: '123456' },
+                { role: 'ortaokul', username: 'Fen Bilimleri', password: '123456' },
+                { role: 'ortaokul', username: 'Türkçe', password: '123456' },
+                { role: 'ortaokul', username: 'PEYGAMBERİMİZİN HAYATI', password: '123456' },
+                { role: 'ortaogretim', username: 'Matematik', password: '123456' },
+                { role: 'ortaogretim', username: 'Fizik', password: '123456' }
+            ];
 
-            let filtered = users.filter(u => normalizeRoleKey(u.role) === role && String(u.username || '').trim() !== '');
+            const sourceUsers = (Array.isArray(users) && users.length > 0) ? users : fallbackUsers;
+
+            let filtered = sourceUsers.filter(u =>
+                normalizeRoleKey(u.role) === role && String(u.username || '').trim() !== ''
+            );
 
             // Admin seçiliyse ve hiç admin kaydı yoksa varsayılan admin'i göster
             if (role === 'admin' && filtered.length === 0) {
                 filtered = [{ role: 'admin', username: 'admin', password: '123456' }];
+            }
+
+            // Seçilen kademedeki dersleri de yedek olarak dahil et (users tablosunda eksikse)
+            if ((role === 'ortaokul' || role === 'ortaogretim') && filtered.length === 0) {
+                const levelSubjects = normalizeSubjectsArray(subjects)
+                    .filter(s => s.level === role)
+                    .map(s => ({ role, username: s.name, password: '123456' }));
+                filtered = levelSubjects.length > 0
+                    ? levelSubjects
+                    : fallbackUsers.filter(u => u.role === role);
             }
 
             // Tekrarlayan kullanıcı adlarını temizle
@@ -961,6 +982,8 @@
 
             if (previousValue && uniqueNames.includes(previousValue)) {
                 userEl.value = previousValue;
+            } else {
+                userEl.selectedIndex = 0;
             }
         }
 
