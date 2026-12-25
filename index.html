@@ -1079,11 +1079,32 @@
                 supabaseClient.from('users').insert([{ role, username, password }])
                     .then(({ error }) => { if (error) console.error('Supabase user insert:', error); });
             }
+
+            // Ortaöğretim / Ortaokul rolünde yeni kullanıcı eklendiğinde ana ders olarak da ekle
+            if (role !== 'admin') {
+                const existsInSubjects = getAllSubjectNames().some(s => s.toLowerCase() === username.toLowerCase());
+                if (!existsInSubjects) {
+                    subjects.push(username);
+                    saveSubjects();
+                    if (supabaseClient) {
+                        supabaseClient.from('subjects').insert([{ name: username }])
+                            .then(({ error }) => { if (error) console.error('Supabase subject insert:', error); });
+                    }
+                    populateSubjectSelects();
+                    renderSubjectsList();
+                }
+            }
+
             populateLoginUsers();
             document.getElementById('new-user-name').value = '';
             document.getElementById('new-user-password').value = '';
             renderUsersList();
-            showToast(`"${username}" kullanıcısı eklendi.`, 'success');
+            showToast(
+                role !== 'admin'
+                    ? `"${username}" kullanıcısı ve ana dersi eklendi.`
+                    : `"${username}" kullanıcısı eklendi.`,
+                'success'
+            );
         }
 
         function deleteUser(index) {
