@@ -800,6 +800,7 @@
                     }));
                     saveOutcomes();
                 } else if (oRes.error) {
+                    console.error('Supabase outcomes okuma hatası:', oRes.error);
                     // Veritabanında month/week sütunları henüz yoksa temel sütunlarla tekrar dene
                     const fallbackRes = await supabaseClient
                         .from('outcomes')
@@ -818,6 +819,8 @@
                             week: ''
                         }));
                         saveOutcomes();
+                    } else if (fallbackRes.error) {
+                        showToast('Kazanımlar yüklenemedi: ' + fallbackRes.error.message, 'danger');
                     }
                 }
 
@@ -954,6 +957,7 @@
                 if (newTableBtn) newTableBtn.classList.add('hidden');
                 renderSubjectsList();
                 renderOutcomesList();
+                syncAllFromSupabase();
             } else {
                 if (tablesView) tablesView.classList.remove('hidden');
                 if (tablesBtn) tablesBtn.className = activeCls;
