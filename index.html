@@ -1256,437 +1256,399 @@
         // ------------------------------------------------------------------
         async function handleAddSubject(e) {
             e.preventDefault();
-            const oldRaw = document.getElementById('edit-subject-old-name').value;
-            const name = document.getElementById('new-subject-name').value.trim();
-            const levelValue = normalizeLevelKey(document.getElementById('new-subject-level')?.value || 'ortaokul');
-            if (!name) return;
+            const submitBtn = document.getElementById('subject-submit-btn');
+            if (submitBtn && submitBtn.disabled) return;
+            if (submitBtn) submitBtn.disabled = true;
 
-            subjects = normalizeSubjectsArray(subjects);
+            try {
+                const oldRaw = document.getElementById('edit-subject-old-name').value;
+                const name = document.getElementById('new-subject-name').value.trim();
+                const levelValue = normalizeLevelKey(document.getElementById('new-subject-level')?.value || 'ortaokul');
+                if (!name) {
+                    showToast('Lütfen bir ders adı girin.', 'warning');
+                    return;
+                }
 
-            if (oldRaw) {
-                let oldName = oldRaw;
-                let oldLevel = levelValue;
-                try {
-                    const parsed = JSON.parse(oldRaw);
-                    if (parsed && parsed.name) {
-                        oldName = parsed.name;
-                        oldLevel = normalizeLevelKey(parsed.level || levelValue);
+                subjects = normalizeSubjectsArray(subjects);
+
+                if (oldRaw) {
+                    let oldName = oldRaw;
+                    let oldLevel = levelValue;
+                    try {
+                        const parsed = JSON.parse(oldRaw);
+                        if (parsed && parsed.name) {
+                            oldName = parsed.name;
+                            oldLevel = normalizeLevelKey(parsed.level || levelValue);
+                        }
+                    } catch (err) {}
+
+                    const duplicateInTarget = subjects.some(s =>
+                        normalizeTr(s.name) === normalizeTr(name) &&
+                        s.level === levelValue &&
+                        !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                    );
+                    if (duplicateInTarget) {
+                        showToast('Bu ders seçilen kademede zaten var.', 'warning');
+                        return;
                     }
-                } catch (err) {}
 
-                const duplicateInTarget = subjects.some(s =>
-                    normalizeTr(s.name) === normalizeTr(name) &&
-                    s.level === levelValue &&
-                    !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
-                );
-                if (duplicateInTarget) {
-                    showToast('Bu ders seçilen kademede zaten var.', 'warning');
+                    if (supabaseClient) {
+                        const stillHasOldName = subjects.some(s =>
+                            normalizeTr(s.name) === normalizeTr(oldName) &&
+                            !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                        );
+                        if (!stillHasOldName && oldName !== name) {
+                            const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
+                            if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                        } else if (stillHasOldName && oldName !== name) {
+                            const { error } = await supabaseClient.from('subjects').upsert([{ name }], { onConflict: 'name' });
+                            if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                        }
+                    }
+
+                    subjects = subjects.map(s =>
+                        (normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
+                            ? { name, level: levelValue }
+                            : s
+                    );
+                    if (oldName !== name) {
+                        const stillUsed = subjects.some(s => normalizeTr(s.name) === normalizeTr(oldName));
+                        if (!stillUsed) {
+                            subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
+                        }
+                    }
+                    saveSubjects();
+                    saveSubSubjects();
+                    populateSubjectSelects();
+                    renderSubjectsList();
+                    renderSubSubjectsList();
+                    resetSubjectForm();
+                    showToast(`"${name}" (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) olarak güncellendi.`, 'success');
+                    return;
+                }
+
+                if (findSubjectEntry(name, levelValue)) {
+                    showToast('Bu ders seçilen kademede zaten kayıtlı.', 'warning');
                     return;
                 }
 
                 if (supabaseClient) {
-                    const stillHasOldName = subjects.some(s =>
-                        normalizeTr(s.name) === normalizeTr(oldName) &&
-                        !(normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
-                    );
-                    if (!stillHasOldName && oldName !== name) {
-                        const { error } = await supabaseClient.from('subjects').update({ name }).eq('name', oldName);
-                        if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
-                    } else if (stillHasOldName && oldName !== name) {
-                        const { error } = await supabaseClient.from('subjects').upsert([{ name }], { onConflict: 'name' });
-                        if (error) { showToast('Ders güncellenemedi: ' + error.message, 'danger'); return; }
+                    const { data: existingRows } = await supabaseClient
+                        .from('subjects')
+                        .select('id, name')
+                        .ilike('name', name);
+                    const existingDb = Array.isArray(existingRows) && existingRows.some(r => normalizeTr(r.name) === normalizeTr(name));
+                    if (!existingDb) {
+                        const { error } = await supabaseClient.from('subjects').insert([{ name }]);
+                        if (error && !/duplicate key|unique constraint/i.test(error.message || '')) {
+                            showToast('Ders eklenemedi: ' + error.message, 'danger');
+                            return;
+                        }
                     }
                 }
 
-                subjects = subjects.map(s =>
-                    (normalizeTr(s.name) === normalizeTr(oldName) && s.level === oldLevel)
-                        ? { name, level: levelValue }
-                        : s
-                );
-                if (oldName !== name) {
-                    const stillUsed = subjects.some(s => normalizeTr(s.name) === normalizeTr(oldName));
-                    if (!stillUsed) {
-                        subSubjects = subSubjects.map(ss => (ss.parentName === oldName ? { ...ss, parentName: name } : ss));
-                    }
-                }
-                saveSubjects();
-                saveSubSubjects();
-                populateSubjectSelects();
-                renderSubjectsList();
-                renderSubSubjectsList();
-                resetSubjectForm();
-                showToast(`"${name}" (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) olarak güncellendi.`, 'success');
-                return;
-            }
-
-            if (findSubjectEntry(name, levelValue)) {
-                showToast('Bu ders seçilen kademede zaten kayıtlı.', 'warning');
-                return;
-            }
-
-            if (supabaseClient) {
-                const existingDb = subjects.some(s => normalizeTr(s.name) === normalizeTr(name));
-                if (!existingDb) {
-                    const { error } = await supabaseClient.from('subjects').insert([{ name }]);
-                    if (error) { showToast('Ders eklenemedi: ' + error.message, 'danger'); return; }
-                }
-            }
-
-            // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) seçilen kademede oluştur
-            const existsUser = users.some(u => u.role === levelValue && normalizeTr(u.username) === normalizeTr(name));
-            if (!existsUser) {
-                const defaultPass = '123456';
-                if (supabaseClient) {
-                    const { data: uData, error: uErr } = await supabaseClient
-                        .from('users')
-                        .insert([{ role: levelValue, username: name, password: defaultPass }])
-                        .select('*')
-                        .single();
-                    if (!uErr && uData) {
-                        users.push({ id: uData.id, role: uData.role, username: uData.username, password: uData.password });
+                // Dersle aynı adı taşıyan zümre kullanıcısını (şifre: 123456) seçilen kademede oluştur
+                const existsUser = users.some(u => normalizeRoleKey(u.role) === levelValue && normalizeTr(u.username) === normalizeTr(name));
+                if (!existsUser) {
+                    const defaultPass = '123456';
+                    if (supabaseClient) {
+                        const { data: uData, error: uErr } = await supabaseClient
+                            .from('users')
+                            .upsert([{ role: levelValue, username: name, password: defaultPass }], { onConflict: 'role,username' })
+                            .select('*')
+                            .maybeSingle();
+                        if (!uErr && uData) {
+                            users.push({ id: uData.id, role: uData.role, username: uData.username, password: uData.password });
+                        } else {
+                            users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                        }
                     } else {
                         users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
                     }
-                } else {
-                    users.push({ id: 'usr-' + Date.now(), role: levelValue, username: name, password: defaultPass });
+                    saveUsers();
+                    populateLoginUsers();
+                    renderUsersList();
                 }
-                saveUsers();
-                populateLoginUsers();
-                renderUsersList();
+
+                subjects.push({ name, level: levelValue });
+                subjects.sort((a, b) => a.name.localeCompare(b.name, 'tr') || a.level.localeCompare(b.level, 'tr'));
+                saveSubjects();
+                populateSubjectSelects();
+                renderSubjectsList();
+                renderSubSubjectsList();
+                document.getElementById('new-subject-name').value = '';
+                showToast(`"${name}" dersi (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) ve kullanıcı hesabı (şifre: 123456) oluşturuldu.`, 'success');
+            } catch (err) {
+                console.error('handleAddSubject hatası:', err);
+                showToast('Ders eklenirken hata oluştu: ' + (err?.message || err), 'danger');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
             }
-
-            subjects.push({ name, level: levelValue });
-            subjects.sort((a, b) => a.name.localeCompare(b.name, 'tr') || a.level.localeCompare(b.level, 'tr'));
-            saveSubjects();
-            populateSubjectSelects();
-            renderSubjectsList();
-            renderSubSubjectsList();
-            document.getElementById('new-subject-name').value = '';
-            showToast(`"${name}" dersi (${levelValue === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) ve kullanıcı hesabı (şifre: 123456) oluşturuldu.`, 'success');
-        }
-
-        function editSubject(name, level = '') {
-            const entry = findSubjectEntry(name, level) || { name, level: normalizeLevelKey(level) };
-            document.getElementById('edit-subject-old-name').value = JSON.stringify({ name: entry.name, level: entry.level });
-            document.getElementById('new-subject-name').value = entry.name;
-            const levelSelect = document.getElementById('new-subject-level');
-            if (levelSelect) levelSelect.value = entry.level;
-            document.getElementById('subject-form-title').textContent = 'Ana Dersi Düzenle';
-            document.getElementById('subject-submit-btn').textContent = 'Güncelle';
-            document.getElementById('subject-cancel-btn').classList.remove('hidden');
         }
 
         function resetSubjectForm() {
-            document.getElementById('edit-subject-old-name').value = '';
-            document.getElementById('new-subject-name').value = '';
-            document.getElementById('subject-form-title').textContent = 'Ana Ders Yönetimi';
-            document.getElementById('subject-submit-btn').textContent = '+ Ders Ekle';
-            document.getElementById('subject-cancel-btn').classList.add('hidden');
+            const oldEl = document.getElementById('edit-subject-old-name');
+            if (oldEl) oldEl.value = '';
+            const levelEl = document.getElementById('new-subject-level');
+            if (levelEl) levelEl.value = 'ortaokul';
+            const nameEl = document.getElementById('new-subject-name');
+            if (nameEl) nameEl.value = '';
+            const titleEl = document.getElementById('subject-form-title');
+            if (titleEl) titleEl.textContent = 'Ana Ders Yönetimi';
+            const btnEl = document.getElementById('subject-submit-btn');
+            if (btnEl) btnEl.textContent = '+ Ders Ekle';
+            document.getElementById('subject-cancel-btn')?.classList.add('hidden');
         }
 
-        async function deleteSubject(name, level = '') {
+        function editSubject(name, level) {
+            const normalizedLevel = normalizeLevelKey(level || 'ortaokul');
+            const oldEl = document.getElementById('edit-subject-old-name');
+            if (oldEl) oldEl.value = JSON.stringify({ name, level: normalizedLevel });
+            const levelEl = document.getElementById('new-subject-level');
+            if (levelEl) levelEl.value = normalizedLevel;
+            const nameEl = document.getElementById('new-subject-name');
+            if (nameEl) nameEl.value = name;
+            const titleEl = document.getElementById('subject-form-title');
+            if (titleEl) titleEl.textContent = 'Ana Dersi Düzenle';
+            const btnEl = document.getElementById('subject-submit-btn');
+            if (btnEl) btnEl.textContent = 'Güncelle';
+            document.getElementById('subject-cancel-btn')?.classList.remove('hidden');
+        }
+
+        async function deleteSubject(name, level) {
+            const normalizedLevel = normalizeLevelKey(level || 'ortaokul');
             subjects = normalizeSubjectsArray(subjects);
-            const targetLevel = level ? normalizeLevelKey(level) : '';
             const remainingSameName = subjects.filter(s =>
                 normalizeTr(s.name) === normalizeTr(name) &&
-                (!targetLevel || s.level !== targetLevel)
+                !(normalizeTr(s.name) === normalizeTr(name) && s.level === normalizedLevel)
             );
-
-            if (remainingSameName.length === 0 && supabaseClient) {
+            if (supabaseClient && remainingSameName.length === 0) {
                 const { error } = await supabaseClient.from('subjects').delete().eq('name', name);
-                if (error) { showToast('Ders silinemedi: ' + error.message, 'danger'); return; }
+                if (error) {
+                    showToast('Ders silinemedi: ' + error.message, 'danger');
+                    return;
+                }
             }
-
-            subjects = subjects.filter(s =>
-                !(normalizeTr(s.name) === normalizeTr(name) && (!targetLevel || s.level === targetLevel))
-            );
+            subjects = remainingSameName;
             if (remainingSameName.length === 0) {
-                subSubjects = subSubjects.filter(ss => ss.parentName !== name);
+                subSubjects = subSubjects.filter(ss => normalizeTr(ss.parentName) !== normalizeTr(name));
+                saveSubSubjects();
             }
             saveSubjects();
-            saveSubSubjects();
             populateSubjectSelects();
             renderSubjectsList();
             renderSubSubjectsList();
-            showToast(`"${name}" dersi${targetLevel ? ` (${targetLevel === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'})` : ''} silindi.`, 'danger');
+            showToast(`"${name}" dersi silindi.`, 'danger');
+        }
+
+        function renderSubjectsList() {
+            const container = document.getElementById('subjects-list-container');
+            const badge = document.getElementById('subjects-total-badge');
+            if (!container) return;
+
+            const filterVal = document.getElementById('subjects-level-filter')?.value || 'all';
+            const list = normalizeSubjectsArray(subjects);
+            const filtered = list.filter(s => filterVal === 'all' || s.level === filterVal);
+
+            if (badge) badge.textContent = `${filtered.length} Ders`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-3">Kayıtlı ders bulunmuyor.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(s => {
+                const label = s.level === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul';
+                const badgeCls = s.level === 'ortaogretim'
+                    ? 'bg-purple-50 text-purple-700'
+                    : 'bg-blue-50 text-meb-blue';
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeCls}">${escapeHtml(label)}</span>
+                            <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(s.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="editSubject('${escapeHtml(s.name)}', '${escapeHtml(s.level)}')" class="p-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                                <i class="fa-solid fa-pen text-[11px]"></i>
+                            </button>
+                            <button type="button" onclick="deleteSubject('${escapeHtml(s.name)}', '${escapeHtml(s.level)}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                            </button>
+                        </div>
+                    </div>`;
+            }).join('');
         }
 
         async function handleAddSubSubject(e) {
             e.preventDefault();
+            const levelFilter = document.getElementById('sub-subject-level')?.value || 'all';
             const parentName = (document.getElementById('sub-subject-parent')?.value || '').trim();
             const name = (document.getElementById('new-sub-subject-name')?.value || '').trim();
-            const levelValue = document.getElementById('sub-subject-level')?.value || 'all';
             if (!parentName || !name) return;
 
-            const effectiveLevel = levelValue === 'all'
-                ? normalizeLevelKey(getSubjectLevel(parentName))
-                : normalizeLevelKey(levelValue);
+            const normalizedSubjects = normalizeSubjectsArray(subjects);
+            const matchedParent = normalizedSubjects.find(s =>
+                normalizeTr(s.name) === normalizeTr(parentName) &&
+                (levelFilter === 'all' || s.level === levelFilter)
+            ) || normalizedSubjects.find(s => normalizeTr(s.name) === normalizeTr(parentName));
 
-            const duplicateInLevel = subSubjects.some(ss =>
-                normalizeTr(ss.name) === normalizeTr(name) &&
+            const targetLevel = matchedParent ? matchedParent.level : (levelFilter === 'all' ? 'ortaokul' : normalizeLevelKey(levelFilter));
+
+            const duplicate = subSubjects.some(ss =>
                 normalizeTr(ss.parentName) === normalizeTr(parentName) &&
-                normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === effectiveLevel
+                normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === targetLevel &&
+                normalizeTr(ss.name) === normalizeTr(name)
             );
-            if (duplicateInLevel) {
-                showToast('Bu alt ders seçilen kademe ve ana derste zaten kayıtlı.', 'warning');
+            if (duplicate) {
+                showToast('Bu alt ders seçilen kademe ve ana derste zaten var.', 'warning');
                 return;
             }
 
-            let dbId = null;
-            let parentId = null;
+            let parentDbId = null;
             if (supabaseClient) {
-                const { data: parentRow } = await supabaseClient
+                const { data: pRow } = await supabaseClient
                     .from('subjects')
                     .select('id')
                     .eq('name', parentName)
                     .maybeSingle();
-                parentId = parentRow ? parentRow.id : null;
-
-                if (parentId) {
-                    const { data, error } = await supabaseClient
+                parentDbId = pRow?.id || null;
+                if (parentDbId) {
+                    const { data: inserted, error } = await supabaseClient
                         .from('sub_subjects')
-                        .insert([{ parent_subject_id: parentId, name }])
+                        .insert([{ parent_subject_id: parentDbId, name }])
                         .select('*')
-                        .single();
-                    if (error) {
-                        const isUniqueErr = /duplicate key|unique constraint/i.test(error.message || '');
-                        if (!isUniqueErr) {
-                            showToast('Alt ders eklenemedi: ' + error.message, 'danger');
-                            return;
-                        }
-                    } else if (data) {
-                        dbId = data.id;
+                        .maybeSingle();
+                    if (!error && inserted) {
+                        subSubjects.push({
+                            id: String(inserted.id),
+                            dbId: inserted.id,
+                            parentId: parentDbId,
+                            parentName,
+                            level: targetLevel,
+                            name: inserted.name
+                        });
+                        saveSubSubjects();
+                        populateSubjectSelects();
+                        renderSubSubjectsList();
+                        document.getElementById('new-sub-subject-name').value = '';
+                        showToast('Alt ders eklendi.', 'success');
+                        return;
                     }
                 }
             }
 
             subSubjects.push({
-                id: dbId ? String(dbId) : (`sub-${effectiveLevel}-${Date.now()}`),
-                dbId,
-                parentId,
+                id: 'sub-' + Date.now(),
+                parentId: parentDbId,
                 parentName,
-                level: effectiveLevel,
+                level: targetLevel,
                 name
             });
-            subSubjects.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
             saveSubSubjects();
             populateSubjectSelects();
             renderSubSubjectsList();
-            const inputEl = document.getElementById('new-sub-subject-name');
-            if (inputEl) inputEl.value = '';
-            showToast(`"${name}" alt dersi (${effectiveLevel === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}) eklendi.`, 'success');
+            document.getElementById('new-sub-subject-name').value = '';
+            showToast('Alt ders eklendi.', 'success');
         }
 
         async function deleteSubSubject(id) {
             const target = subSubjects.find(ss => String(ss.id) === String(id));
             if (!target) return;
-
-            if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
-                const dbKey = target.dbId || parseInt(target.id, 10);
-                const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', dbKey);
+            if (supabaseClient && target.dbId) {
+                const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', target.dbId);
                 if (error) {
                     showToast('Alt ders silinemedi: ' + error.message, 'danger');
                     return;
                 }
             }
-
             subSubjects = subSubjects.filter(ss => String(ss.id) !== String(id));
             saveSubSubjects();
             populateSubjectSelects();
             renderSubSubjectsList();
-            showToast(`"${target.name}" alt dersi silindi.`, 'danger');
+            showToast('Alt ders silindi.', 'danger');
         }
 
         function renderSubSubjectsList() {
-            const el = document.getElementById('sub-subjects-list-container');
-            if (!el) return;
+            const container = document.getElementById('sub-subjects-list-container');
+            if (!container) return;
 
-            if (subSubjects.length === 0) {
-                el.innerHTML = `<div class="text-xs text-slate-400 py-1">Henüz kayıtlı alt ders bulunmuyor.</div>`;
+            if (!Array.isArray(subSubjects) || subSubjects.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 py-2">Henüz kayıtlı alt ders bulunmuyor.</div>`;
                 return;
             }
 
-            el.innerHTML = subSubjects.map(ss => `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                    <div class="flex flex-wrap items-center gap-2 min-w-0">
-                        ${ss.level ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ss.level === 'ortaogretim' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-meb-blue'}">${ss.level === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul'}</span>` : ''}
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(ss.parentName || 'Ana Ders')}</span>
-                        <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(ss.name)}</span>
-                    </div>
-                    <button type="button" onclick="deleteSubSubject('${escapeHtml(String(ss.id))}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition shrink-0" title="Sil">
-                        <i class="fa-solid fa-trash-can text-[11px]"></i>
-                    </button>
-                </div>`).join('');
-        }
-
-        function renderSubjectsList() {
-            const el = document.getElementById('subjects-list-container');
-            const badge = document.getElementById('subjects-total-badge');
-            const levelFilter = document.getElementById('subjects-level-filter')?.value || 'all';
-            if (!el) return;
-
-            const normalizedSubjects = normalizeSubjectsArray(subjects);
-            const filteredSubjects = normalizedSubjects.filter(s => {
-                if (levelFilter === 'all') return true;
-                return s.level === levelFilter;
-            });
-
-            if (badge) badge.textContent = `${filteredSubjects.length} Ders`;
-
-            if (filteredSubjects.length === 0) {
-                el.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">Seçilen kademede ders bulunmuyor.</div>`;
-                return;
-            }
-
-            el.innerHTML = filteredSubjects.map(s => {
-                const isHigh = s.level === 'ortaogretim';
-                const levelLabel = isHigh ? 'Ortaöğretim' : 'Ortaokul';
-                const badgeClass = isHigh
-                    ? 'bg-purple-50 text-purple-700'
-                    : 'bg-blue-50 text-meb-blue';
-                const safeName = escapeHtml(s.name).replace(/'/g, "\\'");
+            container.innerHTML = subSubjects.map(ss => {
+                const lvl = normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName));
+                const lvlLabel = lvl === 'ortaogretim' ? 'Ortaöğretim' : 'Ortaokul';
                 return `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeClass}">${escapeHtml(levelLabel)}</span>
-                        <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(s.name)}</span>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="editSubject('${safeName}', '${s.level}')" class="p-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
-                            <i class="fa-solid fa-pen text-[11px]"></i>
+                    <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">${escapeHtml(lvlLabel)}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(ss.parentName || '-')}</span>
+                            <span class="text-xs font-bold text-meb-navy truncate">${escapeHtml(ss.name)}</span>
+                        </div>
+                        <button type="button" onclick="deleteSubSubject('${escapeHtml(ss.id)}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
                         </button>
-                        <button type="button" onclick="deleteSubject('${safeName}', '${s.level}')" class="p-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
-                            <i class="fa-solid fa-trash-can text-[11px]"></i>
-                        </button>
-                    </div>
-                </div>`;
+                    </div>`;
             }).join('');
         }
 
-        async function handleAddHoliday(e) {
-            e.preventDefault();
-            if (!currentUser || currentUser.role !== 'admin') return;
-            const month = document.getElementById('holiday-month').value.trim();
-            const week = document.getElementById('holiday-week').value.trim();
-            const label = document.getElementById('holiday-label').value.trim();
-            if (!month || !week || !label) return;
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('holidays').insert([{ month, week, label }]).select('*').single();
-                if (error) { showToast('Tatil eklenemedi: ' + error.message, 'danger'); return; }
-                holidays.push({ id: String(data.id), dbId: data.id, month: data.month, week: data.week, label: data.label });
-            } else {
-                holidays.push({ id: 'hol-' + Date.now(), month, week, label });
-            }
-            saveHolidays();
-            document.getElementById('holiday-month').value = '';
-            document.getElementById('holiday-week').value = '';
-            document.getElementById('holiday-label').value = '';
-            renderHolidaysList();
-            showToast(`"${label}" eklendi.`, 'success');
-        }
+        function renderOutcomesList() {
+            const container = document.getElementById('outcomes-list-container');
+            const badge = document.getElementById('outcomes-total-badge');
+            if (!container) return;
 
-        async function deleteHoliday(id) {
-            if (!currentUser || currentUser.role !== 'admin') return;
-            const target = holidays.find(h => h.id === id);
-            if (supabaseClient && target && (target.dbId || /^\d+$/.test(String(id)))) {
-                await supabaseClient.from('holidays').delete().eq('id', target.dbId || parseInt(id, 10));
-            }
-            holidays = holidays.filter(h => h.id !== id);
-            saveHolidays();
-            renderHolidaysList();
-            showToast('Tatil haftası silindi.', 'danger');
-        }
+            const filtered = (currentUser && currentUser.role !== 'admin')
+                ? outcomes.filter(o => normalizeTr(o.subject) === normalizeTr(currentUser.username))
+                : outcomes;
 
-        function renderHolidaysList() {
-            const container = document.getElementById('holidays-list-container');
-            const badge = document.getElementById('holidays-total-badge');
-            if (!container || !badge) return;
-            badge.textContent = `${holidays.length} Tatil`;
-            if (holidays.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı tatil haftası bulunmuyor.</div>`;
+            if (badge) badge.textContent = `${filtered.length} Kazanım`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Kayıtlı kazanım bulunmuyor.</div>`;
                 return;
             }
-            container.innerHTML = holidays.map(h => `
-                <div class="p-4 flex items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(h.month)}</span>
-                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(h.week)}</span>
-                        <span class="text-sm font-bold text-meb-navy">${escapeHtml(h.label)}</span>
+
+            container.innerHTML = filtered.map(o => `
+                <div class="p-4 flex items-start justify-between gap-3 hover:bg-slate-50 transition">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(o.subject)}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(o.grade)}. Sınıf</span>
+                            ${o.month ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">${escapeHtml(o.month)}</span>` : ''}
+                            ${o.week ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(o.week)}</span>` : ''}
+                        </div>
+                        <p class="text-xs font-bold text-meb-navy">${escapeHtml(o.unit)} — ${escapeHtml(o.topic || '')}</p>
+                        <p class="text-xs text-slate-600">${escapeHtml(o.text)}</p>
                     </div>
-                    <button type="button" onclick="deleteHoliday('${h.id}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="editOutcome('${escapeHtml(o.id)}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteOutcome('${escapeHtml(o.id)}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
                 </div>`).join('');
         }
 
-        // ------------------------------------------------------------------
-        // KAZANIM HAVUZU (EKLE / DÜZENLE / SİL / LİSTELE)
-        // ------------------------------------------------------------------
-        async function handleAddOutcome(e) {
-            e.preventDefault();
-            const editId = document.getElementById('edit-outcome-id')?.value || '';
-            const subject = document.getElementById('outcome-subject')?.value || '';
-            const grade = document.getElementById('outcome-grade')?.value || '5';
-            const month = (document.getElementById('outcome-month')?.value || '').trim();
-            const week = (document.getElementById('outcome-week')?.value || '').trim();
-            const unit = (document.getElementById('outcome-unit')?.value || '').trim();
-            const topic = (document.getElementById('outcome-topic')?.value || '').trim();
-            const text = (document.getElementById('outcome-text')?.value || '').trim();
-
-            if (!subject || !unit || !topic || !text) {
-                showToast('Lütfen zorunlu kazanım alanlarını doldurun.', 'warning');
-                return;
-            }
-
-            if (editId) {
-                const idx = outcomes.findIndex(o => String(o.id) === String(editId));
-                if (idx !== -1) {
-                    const target = outcomes[idx];
-                    if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
-                        const dbKey = target.dbId || parseInt(target.id, 10);
-                        const { error } = await supabaseClient.from('outcomes')
-                            .update({ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text })
-                            .eq('id', dbKey);
-                        if (error) { showToast('Kazanım güncellenemedi: ' + error.message, 'danger'); return; }
-                    }
-                    outcomes[idx] = { ...target, subject, grade: String(grade), month, week, unit, topic, text };
-                    saveOutcomes();
-                    renderOutcomesList();
-                    resetOutcomeForm();
-                    showToast('Kazanım güncellendi.', 'success');
-                }
-                return;
-            }
-
-            if (supabaseClient) {
-                const { data, error } = await supabaseClient.from('outcomes')
-                    .insert([{ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text }])
-                    .select('*')
-                    .single();
-                if (error) { showToast('Kazanım eklenemedi: ' + error.message, 'danger'); return; }
-                outcomes.push({
-                    id: String(data.id),
-                    dbId: data.id,
-                    subject: data.subject_name || subject,
-                    grade: String(data.grade || grade),
-                    month: data.month || month,
-                    week: data.week || week,
-                    unit: data.unit || unit,
-                    topic: data.topic || topic,
-                    text: data.outcome_text || text
-                });
-            } else {
-                outcomes.push({ id: 'out-' + Date.now(), subject, grade: String(grade), month, week, unit, topic, text });
-            }
-
-            saveOutcomes();
-            renderOutcomesList();
-            resetOutcomeForm();
-            showToast('Kazanım havuza eklendi.', 'success');
+        function resetOutcomeForm() {
+            document.getElementById('edit-outcome-id').value = '';
+            document.getElementById('outcome-month').value = '';
+            document.getElementById('outcome-week').value = '';
+            document.getElementById('outcome-unit').value = '';
+            document.getElementById('outcome-topic').value = '';
+            document.getElementById('outcome-text').value = '';
+            document.getElementById('outcome-submit-btn').textContent = '+ Kazanım Ekle';
+            document.getElementById('outcome-cancel-btn')?.classList.add('hidden');
         }
 
         function editOutcome(id) {
-            const o = outcomes.find(x => String(x.id) === String(id));
+            const o = outcomes.find(item => String(item.id) === String(id));
             if (!o) return;
-            document.getElementById('edit-outcome-id').value = String(o.id);
+            document.getElementById('edit-outcome-id').value = o.id;
             document.getElementById('outcome-subject').value = o.subject;
             document.getElementById('outcome-grade').value = String(o.grade || '5');
             document.getElementById('outcome-month').value = o.month || '';
@@ -1694,28 +1656,68 @@
             document.getElementById('outcome-unit').value = o.unit || '';
             document.getElementById('outcome-topic').value = o.topic || '';
             document.getElementById('outcome-text').value = o.text || '';
-            document.getElementById('outcome-submit-btn').textContent = 'Kazanımı Güncelle';
+            document.getElementById('outcome-submit-btn').textContent = 'Güncelle';
             document.getElementById('outcome-cancel-btn')?.classList.remove('hidden');
         }
 
-        function resetOutcomeForm() {
-            const editEl = document.getElementById('edit-outcome-id');
-            if (editEl) editEl.value = '';
-            ['outcome-month', 'outcome-week', 'outcome-unit', 'outcome-topic', 'outcome-text'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = '';
-            });
-            const submitBtn = document.getElementById('outcome-submit-btn');
-            if (submitBtn) submitBtn.textContent = '+ Kazanım Ekle';
-            document.getElementById('outcome-cancel-btn')?.classList.add('hidden');
+        async function handleAddOutcome(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-outcome-id').value;
+            const subject = document.getElementById('outcome-subject').value;
+            const grade = document.getElementById('outcome-grade').value;
+            const month = document.getElementById('outcome-month').value.trim();
+            const week = document.getElementById('outcome-week').value.trim();
+            const unit = document.getElementById('outcome-unit').value.trim();
+            const topic = document.getElementById('outcome-topic').value.trim();
+            const text = document.getElementById('outcome-text').value.trim();
+            if (!subject || !unit || !topic || !text) return;
+
+            if (editId) {
+                const idx = outcomes.findIndex(o => String(o.id) === String(editId));
+                if (idx !== -1) {
+                    const target = outcomes[idx];
+                    if (supabaseClient && target.dbId) {
+                        const { error } = await supabaseClient
+                            .from('outcomes')
+                            .update({ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text })
+                            .eq('id', target.dbId);
+                        if (error) { showToast('Kazanım güncellenemedi: ' + error.message, 'danger'); return; }
+                    }
+                    outcomes[idx] = { ...target, subject, grade, month, week, unit, topic, text };
+                    saveOutcomes();
+                    resetOutcomeForm();
+                    renderOutcomesList();
+                    showToast('Kazanım güncellendi.', 'success');
+                }
+                return;
+            }
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient
+                    .from('outcomes')
+                    .insert([{ subject_name: subject, grade: parseInt(grade, 10), month, week, unit, topic, outcome_text: text }])
+                    .select('*')
+                    .single();
+                if (error) { showToast('Kazanım kaydedilemedi: ' + error.message, 'danger'); return; }
+                outcomes.push({
+                    id: String(data.id), dbId: data.id, subject: data.subject_name, grade: String(data.grade),
+                    month: data.month || '', week: data.week || '', unit: data.unit, topic: data.topic, text: data.outcome_text
+                });
+            } else {
+                outcomes.push({ id: 'out-' + Date.now(), subject, grade, month, week, unit, topic, text });
+            }
+
+            saveOutcomes();
+            resetOutcomeForm();
+            renderOutcomesList();
+            showToast('Kazanım eklendi.', 'success');
         }
 
         async function deleteOutcome(id) {
             const target = outcomes.find(o => String(o.id) === String(id));
             if (!target) return;
-            if (supabaseClient && (target.dbId || /^\d+$/.test(String(target.id)))) {
-                const dbKey = target.dbId || parseInt(target.id, 10);
-                const { error } = await supabaseClient.from('outcomes').delete().eq('id', dbKey);
+            if (supabaseClient && target.dbId) {
+                const { error } = await supabaseClient.from('outcomes').delete().eq('id', target.dbId);
                 if (error) { showToast('Kazanım silinemedi: ' + error.message, 'danger'); return; }
             }
             outcomes = outcomes.filter(o => String(o.id) !== String(id));
@@ -1724,112 +1726,167 @@
             showToast('Kazanım silindi.', 'danger');
         }
 
-        function renderOutcomesList() {
-            const container = document.getElementById('outcomes-list-container');
-            const badge = document.getElementById('outcomes-total-badge');
-            if (badge) badge.textContent = `${outcomes.length} Kazanım`;
+        async function handleAddHoliday(e) {
+            e.preventDefault();
+            const month = document.getElementById('holiday-month').value.trim();
+            const week = document.getElementById('holiday-week').value.trim();
+            const label = document.getElementById('holiday-label').value.trim();
+            if (!month || !week || !label) return;
+
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient
+                    .from('holidays')
+                    .insert([{ month, week, label }])
+                    .select('*')
+                    .single();
+                if (error) { showToast('Tatil eklenemedi: ' + error.message, 'danger'); return; }
+                holidays.push({ id: String(data.id), dbId: data.id, month: data.month, week: data.week, label: data.label });
+            } else {
+                holidays.push({ id: 'hol-' + Date.now(), month, week, label });
+            }
+
+            saveHolidays();
+            document.getElementById('holiday-month').value = '';
+            document.getElementById('holiday-week').value = '';
+            document.getElementById('holiday-label').value = '';
+            renderHolidaysList();
+            showToast('Tatil haftası eklendi.', 'success');
+        }
+
+        async function deleteHoliday(id) {
+            const target = holidays.find(h => String(h.id) === String(id));
+            if (!target) return;
+            if (supabaseClient && target.dbId) {
+                const { error } = await supabaseClient.from('holidays').delete().eq('id', target.dbId);
+                if (error) { showToast('Tatil silinemedi: ' + error.message, 'danger'); return; }
+            }
+            holidays = holidays.filter(h => String(h.id) !== String(id));
+            saveHolidays();
+            renderHolidaysList();
+            showToast('Tatil haftası silindi.', 'danger');
+        }
+
+        function renderHolidaysList() {
+            const container = document.getElementById('holidays-list-container');
+            const badge = document.getElementById('holidays-total-badge');
             if (!container) return;
+            if (badge) badge.textContent = `${holidays.length} Tatil`;
 
-            if (outcomes.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı kazanım bulunmuyor. Yukarıdaki formdan ekleyebilirsiniz.</div>`;
+            if (holidays.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Kayıtlı tatil haftası bulunmuyor.</div>`;
                 return;
             }
 
-            container.innerHTML = outcomes.map(o => `
-                <div class="p-4 flex items-start justify-between gap-3 hover:bg-slate-50 transition">
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(o.subject)}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(o.grade)}. Sınıf</span>
-                            ${o.month ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(o.month)}</span>` : ''}
-                            ${o.week ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(o.week)}</span>` : ''}
-                            <span class="text-meb-navy">${escapeHtml(o.unit)}</span>
-                            ${o.topic ? `<span class="text-meb-red">• ${escapeHtml(o.topic)}</span>` : ''}
-                        </div>
-                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(o.text)}</p>
+            container.innerHTML = holidays.map(h => `
+                <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-meb-red">${escapeHtml(h.month)}</span>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(h.week)}</span>
+                        <span class="text-xs font-bold text-meb-navy">${escapeHtml(h.label)}</span>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="editOutcome('${escapeHtml(String(o.id))}')" class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Düzenle">
-                            <i class="fa-solid fa-pen text-xs"></i>
-                        </button>
-                        <button type="button" onclick="deleteOutcome('${escapeHtml(String(o.id))}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
-                            <i class="fa-solid fa-trash-can text-xs"></i>
-                        </button>
-                    </div>
+                    <button type="button" onclick="deleteHoliday('${escapeHtml(h.id)}')" class="p-2 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white transition" title="Sil">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
                 </div>`).join('');
         }
 
-        // ------------------------------------------------------------------
-        // TABLO OLUŞTURMA / DÜZENLEME / SİLME
-        // ------------------------------------------------------------------
-        function renderAdminList() {
-            const list = document.getElementById('admin-tables-list');
-            const badge = document.getElementById('admin-tables-badge');
-            badge.textContent = `${tables.length} Tablo`;
-            if (tables.length === 0) {
-                list.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Henüz kayıtlı tablo yok.</div>`;
-                return;
+        function openTableEditor(tableId = null) {
+            const editor = document.getElementById('admin-table-editor');
+            const tbody = document.getElementById('editor-rows-tbody');
+            if (!editor || !tbody) return;
+
+            populateSubjectSelects();
+            tbody.innerHTML = '';
+
+            if (tableId) {
+                const t = tables.find(item => String(item.id) === String(tableId));
+                if (t) {
+                    document.getElementById('edit-table-id').value = t.id;
+                    document.getElementById('editor-level').value = t.level || 'Ortaokul';
+                    document.getElementById('editor-grade').value = String(t.grade || '5');
+                    document.getElementById('editor-subject').value = t.subject || '';
+                    document.getElementById('editor-term').value = t.term || '1. Dönem 1. Yazılı';
+                    (t.rows || []).forEach(r => addEditorRow(r));
+                }
+            } else {
+                document.getElementById('edit-table-id').value = '';
+                document.getElementById('editor-term').value = '1. Dönem 1. Yazılı';
+                autoLoadOutcomesToEditor();
             }
-            list.innerHTML = tables.map(t => `
-                <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50">
-                    <div>
-                        <p class="font-bold text-meb-navy text-sm">${escapeHtml(t.level)} ${escapeHtml(t.grade)}. Sınıf ${escapeHtml(t.subject)}</p>
-                        <p class="text-xs text-slate-500">${escapeHtml(t.term)} • ${(t.rows || []).length} satır</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="openTableEditor('${t.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-meb-blue text-xs font-bold hover:bg-meb-blue hover:text-white transition">Düzenle</button>
-                        <button onclick="deleteTable('${t.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-meb-red text-xs font-bold hover:bg-meb-red hover:text-white transition">Sil</button>
-                    </div>
-                </div>`).join('');
+
+            editor.classList.remove('hidden');
         }
 
-        async function deleteTable(id) {
-            const target = tables.find(t => t.id === id);
-            if (supabaseClient && target && target.dbId) {
+        function closeTableEditor() {
+            document.getElementById('admin-table-editor')?.classList.add('hidden');
+        }
+
+        function autoLoadOutcomesToEditor() {
+            const tbody = document.getElementById('editor-rows-tbody');
+            if (!tbody) return;
+            const subject = document.getElementById('editor-subject')?.value || '';
+            const grade = document.getElementById('editor-grade')?.value || '';
+            const matched = outcomes.filter(o =>
+                normalizeTr(o.subject) === normalizeTr(subject) &&
+                String(o.grade) === String(grade)
+            );
+            tbody.innerHTML = '';
+            if (matched.length > 0) {
+                matched.forEach(o => addEditorRow(o));
+            } else {
+                addEditorRow();
+            }
+        }
+
+        async function deleteTable(tableId) {
+            const target = tables.find(t => String(t.id) === String(tableId));
+            if (!target) return;
+            if (supabaseClient && target.dbId) {
                 const { error } = await supabaseClient.from('ksdt_tables').delete().eq('id', target.dbId);
                 if (error) { showToast('Tablo silinemedi: ' + error.message, 'danger'); return; }
             }
-            tables = tables.filter(t => t.id !== id);
+            tables = tables.filter(t => String(t.id) !== String(tableId));
             saveTables();
             renderAdminList();
             renderPublicTables();
             showToast('Tablo silindi.', 'danger');
         }
 
-        function openTableEditor(id = '') {
-            document.getElementById('admin-table-editor').classList.remove('hidden');
-            document.getElementById('edit-table-id').value = id;
-            const tbody = document.getElementById('editor-rows-tbody');
-            tbody.innerHTML = '';
-            if (id) {
-                const t = tables.find(x => x.id === id);
-                if (t) {
-                    document.getElementById('editor-level').value = t.level;
-                    document.getElementById('editor-grade').value = t.grade;
-                    document.getElementById('editor-subject').value = t.subject;
-                    document.getElementById('editor-term').value = t.term;
-                    (t.rows || []).forEach(r => addEditorRow(r));
-                    return;
-                }
-            }
-            autoLoadOutcomesToEditor();
-        }
+        function renderAdminList() {
+            const container = document.getElementById('admin-tables-list');
+            const badge = document.getElementById('admin-tables-badge');
+            if (!container) return;
 
-        function closeTableEditor() {
-            document.getElementById('admin-table-editor').classList.add('hidden');
-        }
+            const filtered = (currentUser && currentUser.role !== 'admin')
+                ? tables.filter(t => normalizeTr(t.subject) === normalizeTr(currentUser.username))
+                : tables;
 
-        function autoLoadOutcomesToEditor() {
-            const grade = document.getElementById('editor-grade').value;
-            const subject = document.getElementById('editor-subject').value;
-            const tbody = document.getElementById('editor-rows-tbody');
-            tbody.innerHTML = '';
-            const matching = outcomes.filter(o => String(o.grade) === String(grade) && normalizeTr(o.subject) === normalizeTr(subject));
-            if (matching.length === 0) {
-                addEditorRow();
-            } else {
-                matching.forEach(o => addEditorRow({ month: o.month, week: o.week, unit: o.unit, topic: o.topic, text: o.text, sen1: 0, sen2: 0, sen3: 0, sen4: 0, sen5: 0 }));
+            if (badge) badge.textContent = `${filtered.length} Tablo`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Kayıtlı tablo bulunmuyor.</div>`;
+                return;
             }
+
+            container.innerHTML = filtered.map(t => `
+                <div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 transition">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-extrabold text-meb-navy">${escapeHtml(t.subject)}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-meb-blue">${escapeHtml(t.level || getSubjectLevel(t.subject))}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(t.grade)}. Sınıf</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(t.term || '-')} • ${(t.rows || []).length} satır</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openTableEditor('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white text-xs font-bold transition">
+                            Düzenle
+                        </button>
+                        <button type="button" onclick="deleteTable('${escapeHtml(t.id)}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-meb-red hover:bg-meb-red hover:text-white text-xs font-bold transition">
+                            Sil
+                        </button>
+                    </div>
+                </div>`).join('');
         }
 
         function addEditorRow(data = {}) {
