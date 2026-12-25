@@ -1398,9 +1398,11 @@
             const badge = document.getElementById('outcomes-total-badge');
             if (!container || !badge) return;
 
-            const allowed = getAllowedSubjectsForUser();
+            const allowed = getAllowedSubjectsForUser().map(s => String(s || '').trim().toLocaleLowerCase('tr-TR'));
             const isAdmin = currentUser && currentUser.role === 'admin';
-            const visible = isAdmin ? outcomes : outcomes.filter(o => allowed.includes(o.subject));
+            const visible = isAdmin
+                ? outcomes
+                : outcomes.filter(o => allowed.includes(String(o.subject || '').trim().toLocaleLowerCase('tr-TR')));
             badge.textContent = `${visible.length} Kazanım`;
 
             if (visible.length === 0) {
@@ -1413,6 +1415,13 @@
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-meb-blue">${escapeHtml(o.subject)}</span>
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(o.grade)}. Sınıf</span>
+                            ${o.month ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(o.month)}</span>` : ''}
+                            ${o.week ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${escapeHtml(o.week)}</span>` : ''}
+                            <span class="text-xs font-bold text-meb-navy">${escapeHtml(o.unit)}</span>
+                            ${o.topic ? `<span class="text-xs font-bold text-meb-red">• ${escapeHtml(o.topic)}</span>` : ''}
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(o.text)}</p>
+                    </div>
                     <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
                         <button type="button" onclick="editOutcome('${o.id}')"
                             class="p-2 rounded-lg bg-blue-50 text-meb-blue hover:bg-meb-blue hover:text-white transition" title="Kazanımı Düzenle">
