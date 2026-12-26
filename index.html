@@ -1253,24 +1253,35 @@
                 let insertedDbId = null;
                 if (supabaseClient) {
                     try {
-                        const { data, error } = await supabaseClient
+                        let { data, error } = await supabaseClient
                             .from('subjects')
                             .insert({ name, level })
                             .select('id')
                             .single();
+                        if (error && String(error.message || '').toLowerCase().includes('level')) {
+                            const fallbackRes = await supabaseClient
+                                .from('subjects')
+                                .insert({ name })
+                                .select('id')
+                                .single();
+                            data = fallbackRes.data;
+                            error = fallbackRes.error;
+                        }
                         if (error) {
                             showToast(`Ana ders veritabanına eklenemedi: ${error.message}`, 'danger');
                         } else if (data?.id) {
                             insertedDbId = data.id;
                         }
-                    } catch {}
+                    } catch (err) {
+                        showToast('Ana ders veritabanı bağlantısı kurulamadı.', 'danger');
+                    }
                 }
                 subjects.push({ name, level, dbId: insertedDbId });
                 if (!users.some(u => normalizeRoleKey(u.role) === level && normalizeTr(u.username) === normalizeTr(name))) {
                     users.push({ role: level, username: name, password: '123456' });
                     saveUsers(users);
                     if (supabaseClient) {
-                        supabaseClient.from('users').insert({ role: level, username: name, password: '123456' }).catch(() => {});
+                        supabaseClient.from('users').insert({ role: level, username: name, password: '123456' }).then(() => {}, () => {});
                     }
                 }
             }
@@ -1302,7 +1313,7 @@
                 q.then(({ error }) => {
                     if (error) showToast(`Ana ders veritabanından silinemedi: ${error.message}`, 'danger');
                 }).catch(() => {});
-                supabaseClient.from('sub_subjects').delete().eq('parent_name', name).eq('level', lvl).catch(() => {});
+                supabaseClient.from('sub_subjects').delete().eq('parent_name', name).eq('level', lvl).then(() => {}, () => {});
             }
             renderSubjectsList();
             renderSubSubjectsList();
