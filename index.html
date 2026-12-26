@@ -2450,7 +2450,7 @@
                     if (notifySuccess) {
                         showToast(`Tablolar çekilemedi: ${tblErr.message}`, 'danger');
                     }
-                } else if (Array.isArray(tblData) && tblData.length > 0) {
+                } else if (Array.isArray(tblData)) {
                     tables = tblData.map(row => ({
                         id: row.id,
                         level: String(row.level || 'Ortaokul').trim(),
@@ -2473,7 +2473,7 @@
                     if (notifySuccess) {
                         showToast(`Kullanıcılar çekilemedi: ${userErr.message}`, 'danger');
                     }
-                } else if (Array.isArray(userData) && userData.length > 0) {
+                } else if (Array.isArray(userData)) {
                     users = userData.map(row => ({
                         id: row.id,
                         role: normalizeRoleKey(row.role),
@@ -2492,7 +2492,7 @@
                     if (notifySuccess) {
                         showToast(`Ana dersler çekilemedi: ${subjErr.message}`, 'danger');
                     }
-                } else if (Array.isArray(subjData) && subjData.length > 0) {
+                } else if (Array.isArray(subjData)) {
                     subjects = normalizeSubjectsArray(subjData.map(row => ({
                         dbId: row.id,
                         name: String(row.name || '').trim(),
@@ -2510,7 +2510,7 @@
                     if (notifySuccess) {
                         showToast(`Alt dersler çekilemedi: ${subSubjErr.message}`, 'danger');
                     }
-                } else if (Array.isArray(subSubjData) && subSubjData.length > 0) {
+                } else if (Array.isArray(subSubjData)) {
                     subSubjects = subSubjData.map(row => ({
                         id: row.id,
                         level: normalizeLevelKey(row.level || 'ortaokul'),
