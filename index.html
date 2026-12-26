@@ -1386,7 +1386,6 @@
                     const { data, error } = await supabaseClient
                         .from('sub_subjects')
                         .insert({
-                            id: newSub.id,
                             level: newSub.level,
                             parent_name: newSub.parentName,
                             name: newSub.name
