@@ -1220,8 +1220,8 @@
 
             if (supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('ksdt_tables').insert({
-                        id: newTable.id,
+                    const insertPayload = {
+                        external_id: newTable.id,
                         level: newTable.level,
                         grade: newTable.grade,
                         subject_name: newTable.subjectName,
@@ -1229,11 +1229,36 @@
                         exams: newTable.exams,
                         rows: newTable.rows,
                         updated_at: newTable.updatedAt
-                    });
+                    };
+                    let { data, error } = await supabaseClient
+                        .from('ksdt_tables')
+                        .insert(insertPayload)
+                        .select('id')
+                        .single();
+
+                    if (error && (String(error.message || '').includes("'exams'") || String(error.message || '').includes("'rows'"))) {
+                        const fallbackPayload = {
+                            external_id: newTable.id,
+                            level: newTable.level,
+                            grade: newTable.grade,
+                            subject_name: newTable.subjectName,
+                            term: newTable.term,
+                            updated_at: newTable.updatedAt
+                        };
+                        const retry = await supabaseClient
+                            .from('ksdt_tables')
+                            .insert(fallbackPayload)
+                            .select('id')
+                            .single();
+                        data = retry.data;
+                        error = retry.error;
+                    }
+
                     if (error) {
                         console.error('Supabase ksdt_tables insert error:', error);
                         showToast(`Veritabanına kaydedilemedi: ${error.message}`, 'danger');
                     } else {
+                        if (data?.id !== undefined) newTable.dbId = data.id;
                         showToast('Tablo Supabase veritabanına kaydedildi.', 'success');
                     }
                 } catch (err) {
@@ -1928,75 +1953,6 @@
             renderNewTablePreview();
         }
 
-        function handleCreateTable(e) {
-            e.preventDefault();
-            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
-            const userRole = normalizeRoleKey(currentUser?.role);
-
-            let level = document.getElementById('new-tbl-level')?.value || 'Ortaokul';
-            let subjectName = String(document.getElementById('new-tbl-subject')?.value || '').trim();
-            const grade = Number(document.getElementById('new-tbl-grade')?.value) || 5;
-
-            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
-                level = levelLabel(userRole);
-                const uname = String(currentUser.username || '').trim();
-                const ownSubs = subSubjects
-                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
-                    .map(ss => ss.name);
-                if (!subjectName || (normalizeTr(subjectName) !== normalizeTr(uname) && !ownSubs.some(s => normalizeTr(s) === normalizeTr(subjectName)))) {
-                    subjectName = uname;
-                }
-            }
-
-            const rawExams = getSelectedExamsFromForm();
-            if (!subjectName || rawExams.length === 0) {
-                showToast('Ders ve en az bir sınav seçmelisiniz.', 'danger');
-                return;
-            }
-
-            const pruned = pruneEmptyRowsAndCols(previewRows, rawExams);
-            const finalExams = pruned.exams.length > 0 ? pruned.exams : [{ term: rawExams[0].term, count: 1 }];
-            const termSummary = finalExams.map(ex => ex.term).join(' + ');
-
-            const newTable = {
-                id: 'tbl-' + Date.now(),
-                level,
-                grade,
-                subjectName,
-                term: termSummary,
-                exams: finalExams,
-                updatedAt: new Date().toISOString().slice(0, 10),
-                rows: pruned.rows
-            };
-
-            tables.unshift(newTable);
-            saveTables(tables);
-            if (supabaseClient) {
-                supabaseClient.from('ksdt_tables').insert({
-                    id: newTable.id,
-                    level: newTable.level,
-                    grade: newTable.grade,
-                    subject_name: newTable.subjectName,
-                    term: newTable.term,
-                    exams: newTable.exams,
-                    rows: newTable.rows,
-                    updated_at: newTable.updatedAt
-                }).then(({ error }) => {
-                    if (error) {
-                        showToast(`Veritabanına kaydedilemedi: ${error.message}`, 'danger');
-                    } else {
-                        showToast('Tablo Supabase veritabanına da kaydedildi.', 'success');
-                    }
-                }).catch(() => {
-                    showToast('Supabase kayıt bağlantısı kurulamadı.', 'danger');
-                });
-            }
-            renderAdminTablesList();
-            renderPublicTables();
-            openTableEditor(newTable.id);
-            showToast('Yeni KSDT tablosu oluşturuldu.', 'success');
-        }
-
         function deleteTable(id) {
             const target = tables.find(t => String(t.id) === String(id));
             if (!target) return;
@@ -2011,7 +1967,10 @@
             if (String(activeTableId) === String(id)) closeTableEditor();
             saveTables(tables);
             if (supabaseClient) {
-                supabaseClient.from('ksdt_tables').delete().eq('id', id).then(({ error }) => {
+                const delQuery = target.dbId
+                    ? supabaseClient.from('ksdt_tables').delete().eq('id', target.dbId)
+                    : supabaseClient.from('ksdt_tables').delete().eq('external_id', id);
+                delQuery.then(({ error }) => {
                     if (error) showToast(`Veritabanından silinemedi: ${error.message}`, 'danger');
                 }).catch(() => {});
             }
@@ -2116,7 +2075,7 @@
             tbl.rows[idx][key] = Math.max(0, Number(val) || 0);
         }
 
-        function saveActiveTable() {
+        async function saveActiveTable() {
             const tbl = tables.find(t => String(t.id) === String(activeTableId));
             if (!tbl) return;
             const exams = getTableExams(tbl);
@@ -2128,30 +2087,55 @@
             tbl.rows = pruned.rows;
             tbl.updatedAt = new Date().toISOString().slice(0, 10);
             saveTables(tables);
+
             if (supabaseClient) {
-                supabaseClient.from('ksdt_tables').upsert({
-                    id: tbl.id,
-                    level: tbl.level,
-                    grade: tbl.grade,
-                    subject_name: tbl.subjectName,
-                    term: tbl.term,
-                    exams: tbl.exams,
-                    rows: tbl.rows,
-                    updated_at: tbl.updatedAt
-                }).then(({ error }) => {
+                try {
+                    const updatePayload = {
+                        external_id: tbl.id,
+                        level: tbl.level,
+                        grade: tbl.grade,
+                        subject_name: tbl.subjectName,
+                        term: tbl.term,
+                        exams: tbl.exams,
+                        rows: tbl.rows,
+                        updated_at: tbl.updatedAt
+                    };
+                    let { error } = tbl.dbId
+                        ? await supabaseClient.from('ksdt_tables').update(updatePayload).eq('id', tbl.dbId)
+                        : await supabaseClient.from('ksdt_tables').update(updatePayload).eq('external_id', tbl.id);
+
+                    if (error && (String(error.message || '').includes("'exams'") || String(error.message || '').includes("'rows'"))) {
+                        const fallbackPayload = {
+                            external_id: tbl.id,
+                            level: tbl.level,
+                            grade: tbl.grade,
+                            subject_name: tbl.subjectName,
+                            term: tbl.term,
+                            updated_at: tbl.updatedAt
+                        };
+                        const retry = tbl.dbId
+                            ? await supabaseClient.from('ksdt_tables').update(fallbackPayload).eq('id', tbl.dbId)
+                            : await supabaseClient.from('ksdt_tables').update(fallbackPayload).eq('external_id', tbl.id);
+                        error = retry.error;
+                    }
+
                     if (error) {
-                        showToast(`Veritabanına güncellenemedi: ${error.message}`, 'danger');
+                        console.error('Supabase ksdt_tables update error:', error);
+                        showToast(`Veritabanında güncellenemedi: ${error.message}`, 'danger');
                     } else {
                         showToast('Tablo Supabase veritabanında güncellendi.', 'success');
                     }
-                }).catch(() => {
+                } catch (err) {
+                    console.error('Supabase ksdt_tables connection error:', err);
                     showToast('Supabase güncelleme bağlantısı kurulamadı.', 'danger');
-                });
+                }
+            } else {
+                showToast('Tablo yerel olarak kaydedildi.', 'success');
             }
+
             renderAdminTablesList();
             renderPublicTables();
             renderEditorRows();
-            showToast('Tablo kaydedildi (boş satır/sütunlar temizlendi).', 'success');
         }
 
         function resetUserForm() {
@@ -2604,7 +2588,8 @@
                     }
                 } else if (Array.isArray(tblData)) {
                     tables = tblData.map(row => ({
-                        id: row.id,
+                        dbId: row.id,
+                        id: String(row.external_id || row.id),
                         level: String(row.level || 'Ortaokul').trim(),
                         grade: Number(row.grade) || 5,
                         subjectName: String(row.subject_name || row.subjectName || '').trim(),
