@@ -1394,7 +1394,7 @@
             const newSub = { id: 'sub-' + Date.now(), level, parentName, name };
             if (supabaseClient) {
                 try {
-                    const { data, error } = await supabaseClient
+                    let { data, error } = await supabaseClient
                         .from('sub_subjects')
                         .insert({
                             level: newSub.level,
@@ -1403,14 +1403,41 @@
                         })
                         .select('*')
                         .single();
-                    if (error) {
-                        showToast(`Alt ders veritabanına eklenemedi: ${error.message}`, 'danger');
-                        return;
+
+                    if (error && String(error.message || '').toLowerCase().includes('parent_name')) {
+                        const res2 = await supabaseClient
+                            .from('sub_subjects')
+                            .insert({
+                                level: newSub.level,
+                                parentName: newSub.parentName,
+                                name: newSub.name
+                            })
+                            .select('*')
+                            .single();
+                        data = res2.data;
+                        error = res2.error;
                     }
-                    if (data && data.id !== undefined) newSub.id = data.id;
+
+                    if (error && String(error.message || '').toLowerCase().includes('level')) {
+                        const res3 = await supabaseClient
+                            .from('sub_subjects')
+                            .insert({
+                                parent_name: newSub.parentName,
+                                name: newSub.name
+                            })
+                            .select('*')
+                            .single();
+                        data = res3.data;
+                        error = res3.error;
+                    }
+
+                    if (error) {
+                        showToast(`Supabase hatası: ${error.message}`, 'danger');
+                    } else if (data && data.id !== undefined) {
+                        newSub.id = data.id;
+                    }
                 } catch (err) {
                     showToast('Alt ders veritabanı bağlantısı kurulamadı.', 'danger');
-                    return;
                 }
             }
 
@@ -1420,7 +1447,7 @@
             if (nameInput) nameInput.value = '';
             renderSubSubjectsList();
             populateSubjectSelects();
-            showToast('Alt ders başarıyla eklendi.', 'success');
+            showToast('Alt ders eklendi.', 'success');
         }
 
         async function deleteSubSubject(id) {
