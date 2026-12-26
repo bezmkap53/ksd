@@ -1970,13 +1970,36 @@
 
             if (editingUserKey) {
                 const idx = users.findIndex(u => `${normalizeRoleKey(u.role)}::${normalizeTr(u.username)}` === editingUserKey);
-                if (idx !== -1) users[idx] = { role, username, password };
+                if (idx !== -1) {
+                    const prevUser = users[idx];
+                    users[idx] = { ...prevUser, role, username, password };
+                    if (supabaseClient) {
+                        supabaseClient
+                            .from('users')
+                            .update({ role, username, password })
+                            .eq('role', prevUser.role)
+                            .eq('username', prevUser.username)
+                            .then(({ error }) => {
+                                if (error) showToast(`Kullanıcı veritabanında güncellenemedi: ${error.message}`, 'danger');
+                            })
+                            .catch(() => {});
+                    }
+                }
             } else {
                 if (users.some(u => normalizeRoleKey(u.role) === role && normalizeTr(u.username) === normalizeTr(username))) {
                     showToast('Bu rol ve kullanıcı adı zaten kayıtlı.', 'danger');
                     return;
                 }
                 users.push({ role, username, password });
+                if (supabaseClient) {
+                    supabaseClient
+                        .from('users')
+                        .insert({ role, username, password })
+                        .then(({ error }) => {
+                            if (error) showToast(`Kullanıcı veritabanına eklenemedi: ${error.message}`, 'danger');
+                        })
+                        .catch(() => {});
+                }
             }
             saveUsers(users);
             resetUserForm();
@@ -1994,6 +2017,17 @@
             }
             users = users.filter(u => !(normalizeRoleKey(u.role) === r && normalizeTr(u.username) === normalizeTr(username)));
             saveUsers(users);
+            if (supabaseClient) {
+                supabaseClient
+                    .from('users')
+                    .delete()
+                    .eq('role', r)
+                    .eq('username', username)
+                    .then(({ error }) => {
+                        if (error) showToast(`Kullanıcı veritabanından silinemedi: ${error.message}`, 'danger');
+                    })
+                    .catch(() => {});
+            }
             renderUsersList();
             populateLoginUsers();
             showToast('Kullanıcı silindi.', 'info');
@@ -2366,8 +2400,27 @@
                     saveTables(tables);
                 }
 
+                // Supabase'den kullanıcıları çek
+                const { data: userData, error: userErr } = await supabaseClient
+                    .from('users')
+                    .select('*');
+
+                if (userErr) {
+                    if (notifySuccess) {
+                        showToast(`Kullanıcılar çekilemedi: ${userErr.message}`, 'danger');
+                    }
+                } else if (Array.isArray(userData) && userData.length > 0) {
+                    users = userData.map(row => ({
+                        id: row.id,
+                        role: normalizeRoleKey(row.role),
+                        username: String(row.username || '').trim(),
+                        password: String(row.password || '')
+                    }));
+                    saveUsers(users);
+                }
+
                 if (notifySuccess) {
-                    showToast(`Supabase senkronize edildi (${outcomes.length} kazanım, ${tables.length} tablo).`, 'success');
+                    showToast(`Supabase senkronize edildi (${outcomes.length} kazanım, ${tables.length} tablo, ${users.length} kullanıcı).`, 'success');
                 }
             } catch (err) {
                 if (notifySuccess) {
