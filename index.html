@@ -1755,6 +1755,18 @@
 
             tables.unshift(newTable);
             saveTables(tables);
+            if (supabaseClient) {
+                supabaseClient.from('ksdt_tables').insert({
+                    id: newTable.id,
+                    level: newTable.level,
+                    grade: newTable.grade,
+                    subject_name: newTable.subjectName,
+                    term: newTable.term,
+                    exams: newTable.exams,
+                    rows: newTable.rows,
+                    updated_at: newTable.updatedAt
+                }).then(() => {}).catch(() => {});
+            }
             renderAdminTablesList();
             renderPublicTables();
             openTableEditor(newTable.id);
@@ -1774,6 +1786,9 @@
             tables = tables.filter(t => String(t.id) !== String(id));
             if (String(activeTableId) === String(id)) closeTableEditor();
             saveTables(tables);
+            if (supabaseClient) {
+                supabaseClient.from('ksdt_tables').delete().eq('id', id).then(() => {}).catch(() => {});
+            }
             renderAdminTablesList();
             renderPublicTables();
             showToast('Tablo silindi.', 'info');
@@ -1887,6 +1902,18 @@
             tbl.rows = pruned.rows;
             tbl.updatedAt = new Date().toISOString().slice(0, 10);
             saveTables(tables);
+            if (supabaseClient) {
+                supabaseClient.from('ksdt_tables').upsert({
+                    id: tbl.id,
+                    level: tbl.level,
+                    grade: tbl.grade,
+                    subject_name: tbl.subjectName,
+                    term: tbl.term,
+                    exams: tbl.exams,
+                    rows: tbl.rows,
+                    updated_at: tbl.updatedAt
+                }).then(() => {}).catch(() => {});
+            }
             renderAdminTablesList();
             renderPublicTables();
             renderEditorRows();
@@ -2295,11 +2322,30 @@
                         outcomeText: String(row.outcome_text || '').trim()
                     }));
                     saveOutcomes(outcomes);
-                    if (notifySuccess) {
-                        showToast(`Supabase'den ${outcomes.length} kazanım çekildi.`, 'success');
-                    }
-                } else if (notifySuccess) {
-                    showToast('Supabase outcomes tablosu boş döndü.', 'info');
+                }
+
+                // Supabase'den yayınlanan KSDT tablolarını çek
+                const { data: tblData, error: tblErr } = await supabaseClient
+                    .from('ksdt_tables')
+                    .select('*')
+                    .order('updated_at', { ascending: false });
+
+                if (!tblErr && Array.isArray(tblData) && tblData.length > 0) {
+                    tables = tblData.map(row => ({
+                        id: row.id,
+                        level: String(row.level || 'Ortaokul').trim(),
+                        grade: Number(row.grade) || 5,
+                        subjectName: String(row.subject_name || row.subjectName || '').trim(),
+                        term: String(row.term || '').trim(),
+                        exams: Array.isArray(row.exams) ? row.exams : [],
+                        rows: Array.isArray(row.rows) ? row.rows : [],
+                        updatedAt: String(row.updated_at || row.updatedAt || '').slice(0, 10)
+                    }));
+                    saveTables(tables);
+                }
+
+                if (notifySuccess) {
+                    showToast(`Supabase senkronize edildi (${outcomes.length} kazanım, ${tables.length} tablo).`, 'success');
                 }
             } catch (err) {
                 if (notifySuccess) {
