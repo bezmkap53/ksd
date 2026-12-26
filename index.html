@@ -432,7 +432,7 @@
                             </select>
                             <select id="sub-subject-parent" class="sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
                             <input id="new-sub-subject-name" type="text" placeholder="Alt ders adı (Örn: Temel Matematik)" required class="sm:col-span-4 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
-                            <button type="submit" class="sm:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2.5 transition">
+                            <button type="submit" onclick="handleAddSubSubject(event)" class="sm:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2.5 transition">
                                 + Alt Ders Ekle
                             </button>
                         </form>
@@ -1361,20 +1361,31 @@
         }
 
         async function handleAddSubSubject(e) {
-            e.preventDefault();
-            if (!currentUser) return;
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (!currentUser) {
+                showToast('Önce giriş yapmalısınız.', 'danger');
+                return;
+            }
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
             const userRole = normalizeRoleKey(currentUser?.role);
             const userSubject = String(currentUser?.username || '').trim();
-            let level = normalizeLevelKey(document.getElementById('sub-subject-level')?.value || 'ortaokul');
+            const rawLevel = document.getElementById('sub-subject-level')?.value || 'ortaokul';
             let parentName = String(document.getElementById('sub-subject-parent')?.value || '').trim();
             const name = String(document.getElementById('new-sub-subject-name')?.value || '').trim();
+            let level = rawLevel === 'all' ? getSubjectLevel(parentName) : normalizeLevelKey(rawLevel);
 
             if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
                 level = userRole;
                 parentName = userSubject;
             }
-            if (!parentName || !name) return;
+            if (!parentName) {
+                showToast('Lütfen önce bir ana ders seçin.', 'danger');
+                return;
+            }
+            if (!name) {
+                showToast('Lütfen alt ders adını yazın.', 'danger');
+                return;
+            }
             if (subSubjects.some(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === level && normalizeTr(ss.parentName) === normalizeTr(parentName) && normalizeTr(ss.name) === normalizeTr(name))) {
                 showToast('Bu alt ders zaten mevcut.', 'danger');
                 return;
