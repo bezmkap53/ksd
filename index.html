@@ -432,7 +432,7 @@
                             </select>
                             <select id="sub-subject-parent" class="sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
                             <input id="new-sub-subject-name" type="text" placeholder="Alt ders adı (Örn: Temel Matematik)" required class="sm:col-span-4 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
-                            <button type="submit" onclick="handleAddSubSubject(event)" class="sm:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2.5 transition">
+                            <button type="button" onclick="handleAddSubSubject(event)" class="sm:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2.5 transition">
                                 + Alt Ders Ekle
                             </button>
                         </form>
@@ -1407,7 +1407,7 @@
                         showToast(`Alt ders veritabanına eklenemedi: ${error.message}`, 'danger');
                         return;
                     }
-                    if (data?.id) newSub.id = data.id;
+                    if (data && data.id !== undefined) newSub.id = data.id;
                 } catch (err) {
                     showToast('Alt ders veritabanı bağlantısı kurulamadı.', 'danger');
                     return;
@@ -1416,10 +1416,11 @@
 
             subSubjects.push(newSub);
             saveSubSubjects(subSubjects);
-            document.getElementById('new-sub-subject-name').value = '';
+            const nameInput = document.getElementById('new-sub-subject-name');
+            if (nameInput) nameInput.value = '';
             renderSubSubjectsList();
             populateSubjectSelects();
-            showToast('Alt ders Supabase veritabanına eklendi.', 'success');
+            showToast('Alt ders başarıyla eklendi.', 'success');
         }
 
         async function deleteSubSubject(id) {
