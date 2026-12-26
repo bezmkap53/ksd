@@ -1394,50 +1394,49 @@
             const newSub = { id: 'sub-' + Date.now(), level, parentName, name };
             if (supabaseClient) {
                 try {
-                    let { data, error } = await supabaseClient
+                    const matchedParent = subjects.find(
+                        s => normalizeTr(s.name) === normalizeTr(parentName) && normalizeLevelKey(s.level) === level
+                    ) || subjects.find(s => normalizeTr(s.name) === normalizeTr(parentName));
+
+                    let parentSubjectId = matchedParent?.dbId ?? null;
+                    if (!parentSubjectId) {
+                        const { data: pData } = await supabaseClient
+                            .from('subjects')
+                            .select('id')
+                            .ilike('name', parentName)
+                            .limit(1)
+                            .maybeSingle();
+                        if (pData?.id) {
+                            parentSubjectId = pData.id;
+                            if (matchedParent) matchedParent.dbId = pData.id;
+                        }
+                    }
+
+                    if (!parentSubjectId) {
+                        showToast(`Ana ders ("${parentName}") Supabase subjects tablosunda bulunamadı.`, 'danger');
+                        return;
+                    }
+
+                    const { data, error } = await supabaseClient
                         .from('sub_subjects')
                         .insert({
-                            level: newSub.level,
-                            parent_name: newSub.parentName,
+                            parent_subject_id: parentSubjectId,
                             name: newSub.name
                         })
                         .select('*')
                         .single();
 
-                    if (error && String(error.message || '').toLowerCase().includes('parent_name')) {
-                        const res2 = await supabaseClient
-                            .from('sub_subjects')
-                            .insert({
-                                level: newSub.level,
-                                parentName: newSub.parentName,
-                                name: newSub.name
-                            })
-                            .select('*')
-                            .single();
-                        data = res2.data;
-                        error = res2.error;
-                    }
-
-                    if (error && String(error.message || '').toLowerCase().includes('level')) {
-                        const res3 = await supabaseClient
-                            .from('sub_subjects')
-                            .insert({
-                                parent_name: newSub.parentName,
-                                name: newSub.name
-                            })
-                            .select('*')
-                            .single();
-                        data = res3.data;
-                        error = res3.error;
-                    }
-
                     if (error) {
                         showToast(`Supabase hatası: ${error.message}`, 'danger');
-                    } else if (data && data.id !== undefined) {
+                        return;
+                    }
+                    if (data && data.id !== undefined) {
                         newSub.id = data.id;
+                        newSub.parentSubjectId = parentSubjectId;
                     }
                 } catch (err) {
                     showToast('Alt ders veritabanı bağlantısı kurulamadı.', 'danger');
+                    return;
                 }
             }
 
@@ -2584,12 +2583,16 @@
                         showToast(`Alt dersler çekilemedi: ${subSubjErr.message}`, 'danger');
                     }
                 } else if (Array.isArray(subSubjData)) {
-                    subSubjects = subSubjData.map(row => ({
-                        id: row.id,
-                        level: normalizeLevelKey(row.level || 'ortaokul'),
-                        parentName: String(row.parent_name || row.parentName || '').trim(),
-                        name: String(row.name || '').trim()
-                    }));
+                    subSubjects = subSubjData.map(row => {
+                        const parentSubj = subjects.find(s => String(s.dbId) === String(row.parent_subject_id));
+                        return {
+                            id: row.id,
+                            parentSubjectId: row.parent_subject_id,
+                            level: parentSubj ? normalizeLevelKey(parentSubj.level) : normalizeLevelKey(row.level || 'ortaokul'),
+                            parentName: parentSubj ? parentSubj.name : String(row.parent_name || row.parentName || '').trim(),
+                            name: String(row.name || '').trim()
+                        };
+                    });
                     saveSubSubjects(subSubjects);
                 }
 
