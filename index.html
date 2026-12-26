@@ -1143,11 +1143,15 @@
                 const uname = String(currentUser.username || '').trim();
                 const ownSubs = subSubjects
                     .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
-                    .map(ss => ss.name);
-                const allowed = Array.from(new Set([uname, ...ownSubs].filter(Boolean)));
-                subjSel.innerHTML = allowed.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-                subjSel.value = allowed[0] || uname;
-                subjSel.disabled = allowed.length <= 1;
+                    .map(ss => ss.name)
+                    .filter(Boolean)
+                    .sort((a, b) => a.localeCompare(b, 'tr-TR'));
+                const allowed = ownSubs.length > 0 ? Array.from(new Set(ownSubs)) : [];
+                subjSel.innerHTML = allowed.length
+                    ? allowed.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
+                    : `<option value="">Bu derse ait alt ders yok</option>`;
+                subjSel.value = allowed[0] || '';
+                subjSel.disabled = allowed.length === 0;
                 return;
             }
 
@@ -1155,17 +1159,16 @@
             subjSel.disabled = false;
 
             const levelKey = normalizeLevelKey(levelSel?.value || 'Ortaokul');
-            const mainNames = subjects.filter(s => normalizeLevelKey(s.level) === levelKey).map(s => s.name);
             const subNames = subSubjects
                 .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === levelKey)
                 .map(ss => ss.name);
-            const names = Array.from(new Set([...mainNames, ...subNames].filter(Boolean)))
+            const names = Array.from(new Set(subNames.filter(Boolean)))
                 .sort((a, b) => a.localeCompare(b, 'tr-TR'));
 
             const prev = subjSel.value;
             subjSel.innerHTML = names.length
                 ? names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
-                : `<option value="">Bu kademede ders yok</option>`;
+                : `<option value="">Bu kademede alt ders yok</option>`;
             if (prev && names.includes(prev)) subjSel.value = prev;
         }
 
