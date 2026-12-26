@@ -1765,7 +1765,15 @@
                     exams: newTable.exams,
                     rows: newTable.rows,
                     updated_at: newTable.updatedAt
-                }).then(() => {}).catch(() => {});
+                }).then(({ error }) => {
+                    if (error) {
+                        showToast(`Veritabanına kaydedilemedi: ${error.message}`, 'danger');
+                    } else {
+                        showToast('Tablo Supabase veritabanına da kaydedildi.', 'success');
+                    }
+                }).catch(() => {
+                    showToast('Supabase kayıt bağlantısı kurulamadı.', 'danger');
+                });
             }
             renderAdminTablesList();
             renderPublicTables();
@@ -1787,7 +1795,9 @@
             if (String(activeTableId) === String(id)) closeTableEditor();
             saveTables(tables);
             if (supabaseClient) {
-                supabaseClient.from('ksdt_tables').delete().eq('id', id).then(() => {}).catch(() => {});
+                supabaseClient.from('ksdt_tables').delete().eq('id', id).then(({ error }) => {
+                    if (error) showToast(`Veritabanından silinemedi: ${error.message}`, 'danger');
+                }).catch(() => {});
             }
             renderAdminTablesList();
             renderPublicTables();
@@ -1912,7 +1922,15 @@
                     exams: tbl.exams,
                     rows: tbl.rows,
                     updated_at: tbl.updatedAt
-                }).then(() => {}).catch(() => {});
+                }).then(({ error }) => {
+                    if (error) {
+                        showToast(`Veritabanına güncellenemedi: ${error.message}`, 'danger');
+                    } else {
+                        showToast('Tablo Supabase veritabanında güncellendi.', 'success');
+                    }
+                }).catch(() => {
+                    showToast('Supabase güncelleme bağlantısı kurulamadı.', 'danger');
+                });
             }
             renderAdminTablesList();
             renderPublicTables();
@@ -2330,7 +2348,11 @@
                     .select('*')
                     .order('updated_at', { ascending: false });
 
-                if (!tblErr && Array.isArray(tblData) && tblData.length > 0) {
+                if (tblErr) {
+                    if (notifySuccess) {
+                        showToast(`Tablolar çekilemedi: ${tblErr.message}`, 'danger');
+                    }
+                } else if (Array.isArray(tblData) && tblData.length > 0) {
                     tables = tblData.map(row => ({
                         id: row.id,
                         level: String(row.level || 'Ortaokul').trim(),
