@@ -20,12 +20,18 @@
             opacity: 1;
         }
         @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
             .no-print { display: none !important; }
-            body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+            body { background: #fff !important; margin: 0 !important; padding: 12mm 14mm !important; }
             main { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
             .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
             .print-sheet .overflow-x-auto { overflow: visible !important; }
             .print-sheet table { width: 100% !important; font-size: 11px !important; }
+            .print-exam-page { page-break-after: always; break-after: page; }
+            .print-exam-page:last-child { page-break-after: auto; break-after: auto; }
         }
     </style>
 </head>
@@ -109,17 +115,11 @@
                         </button>
                         <button onclick="closePublicTableDetail()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
                             Kapat
-                        <div id="outcomes-list-container" class="space-y-2"></div>
+                        </button>
                     </div>
                 </div>
                 <div id="detail-official-header" class="text-center space-y-1 py-2 text-[#0f172a]" style="font-family: 'Times New Roman', Times, serif;"></div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs sm:text-sm border-collapse border border-black" style="font-family: 'Times New Roman', Times, serif;">
-                        <thead id="detail-thead"></thead>
-                        <tbody id="detail-rows-body"></tbody>
-                        <tfoot id="detail-tfoot"></tfoot>
-                    </table>
-                </div>
+                <div id="detail-tables-container" class="space-y-8"></div>
             </div>
         </section>
 
@@ -480,24 +480,23 @@
                                 <button id="outcome-submit-btn" type="submit" class="flex-1 rounded-xl bg-[#0b2545] hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 transition">
                                     + Kazanım Ekle
                                 </button>
-                                <button id="outcome-cancel-btn" type="button" onclick="resetOutcomeForm()" class="hidden rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold px-3 py-2 transition">
+                                <button id="outcome-cancel-btn" type="button" onclick="resetOutcomeForm()" class="hidden rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2">
                                     İptal
                                 </button>
                             </div>
                         </form>
 
-                        <!-- Filtreleme -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                            <input id="outcomes-filter-search" oninput="renderOutcomesList()" type="text" placeholder="Ünite, konu veya kazanım ara..." class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
-                            <select id="outcomes-filter-level" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                            <input id="outcomes-filter-search" oninput="renderOutcomesList()" type="text" placeholder="Ünite, konu veya kazanım ara..." class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                            <select id="outcomes-filter-level" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                                 <option value="">Tüm Kademeler</option>
                                 <option value="ortaokul">Ortaokul</option>
                                 <option value="ortaogretim">Ortaöğretim</option>
                             </select>
-                            <select id="outcomes-filter-subject" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                            <select id="outcomes-filter-subject" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                                 <option value="">Tüm Dersler</option>
                             </select>
-                            <select id="outcomes-filter-grade" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                            <select id="outcomes-filter-grade" onchange="renderOutcomesList()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                                 <option value="">Tüm Sınıflar</option>
                                 <option value="5">5. Sınıf</option>
                                 <option value="6">6. Sınıf</option>
@@ -510,35 +509,31 @@
                             </select>
                         </div>
 
-                        <div id="outcomes-list-container" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+                        <div id="outcomes-list-container" class="space-y-2"></div>
                     </div>
                 </div>
 
                 <!-- SEKME 3: KULLANICILAR -->
                 <div id="panel-users" class="hidden space-y-5">
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Yeni Kullanıcı Ekle / Düzenle</h3>
+                        <h3 class="text-base font-extrabold text-[#0b2545]">Kullanıcı Yönetimi</h3>
                         <form onsubmit="handleAddUser(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <select id="new-user-role" class="sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
                                 <option value="ortaokul">Ortaokul</option>
                                 <option value="ortaogretim">Ortaöğretim</option>
                                 <option value="admin">Admin</option>
                             </select>
-                            <input id="new-user-name" type="text" placeholder="Kullanıcı / Ders Adı" required class="sm:col-span-4 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
-                            <input id="new-user-pass" type="text" placeholder="Şifre" value="123456" required class="sm:col-span-3 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
-                            <div class="sm:col-span-2 flex gap-1.5">
-                                <button id="user-submit-btn" type="submit" class="flex-1 rounded-xl bg-[#0b2545] text-white text-xs font-bold px-3 py-2.5">
+                            <input id="new-user-name" type="text" placeholder="Kullanıcı adı (Ders adı)" required class="sm:col-span-4 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
+                            <input id="new-user-pass" type="text" value="123456" placeholder="Şifre" required class="sm:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
+                            <div class="sm:col-span-3 flex gap-2">
+                                <button id="user-submit-btn" type="submit" class="flex-1 rounded-xl bg-[#0b2545] hover:bg-slate-800 text-white text-sm font-bold px-3 py-2.5 transition">
                                     + Ekle
                                 </button>
-                                <button id="user-cancel-btn" type="button" onclick="resetUserForm()" class="hidden rounded-xl bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-2.5">
+                                <button id="user-cancel-btn" type="button" onclick="resetUserForm()" class="hidden rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2.5">
                                     İptal
                                 </button>
                             </div>
                         </form>
-                    </div>
-
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Kayıtlı Kullanıcılar</h3>
                         <div id="users-list-container" class="space-y-2"></div>
                     </div>
                 </div>
@@ -546,13 +541,13 @@
                 <!-- SEKME 4: TATİL HAFTALARI -->
                 <div id="panel-holidays" class="hidden space-y-5">
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                        <h3 class="text-base font-extrabold text-[#0b2545]">Tatil Haftaları</h3>
-                        <form onsubmit="handleAddHoliday(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                            <input id="holiday-month" type="text" placeholder="Ay (Örn: Kasım)" required class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-                            <input id="holiday-week" type="text" placeholder="Hafta (Örn: 9. Hafta)" required class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-                            <input id="holiday-label" type="text" placeholder="Açıklama" required class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-                            <button type="submit" class="rounded-xl bg-[#0b2545] text-white text-sm font-bold px-4 py-2.5">
-                                + Tatil Ekle
+                        <h3 class="text-base font-extrabold text-[#0b2545]">Tatil Haftaları Yönetimi</h3>
+                        <form onsubmit="handleAddHoliday(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <input id="holiday-month" type="text" placeholder="Ay (Örn: Kasım)" required class="sm:col-span-3 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
+                            <input id="holiday-week" type="text" placeholder="Hafta (Örn: 9. Hafta)" required class="sm:col-span-3 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
+                            <input id="holiday-label" type="text" placeholder="Tatil adı (Örn: 1. Dönem Ara Tatili)" required class="sm:col-span-4 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white" />
+                            <button type="submit" class="sm:col-span-2 rounded-xl bg-[#0b2545] hover:bg-slate-800 text-white text-sm font-bold px-3 py-2.5 transition">
+                                + Ekle
                             </button>
                         </form>
                         <div id="holidays-list-container" class="space-y-2"></div>
@@ -581,10 +576,108 @@
                     : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-white border border-sky-400/30 transition';
             }
 
-            if (!isPublic && typeof currentUser !== 'undefined' && !currentUser && typeof populateLoginUsers === 'function') {
+            if (isPublic) {
+                renderPublicTables();
+            } else if (!currentUser) {
                 populateLoginUsers();
             }
         }
+
+        function buildSingleExamOfficialTableHtml(tbl, ex, ei, allRows) {
+            const termUpper = String(ex.term || '1. Dönem 1. Yazılı')
+                .toLocaleUpperCase('tr-TR')
+                .replace(/YAZILI/g, 'ORTAK YAZILI');
+
+            const cols = Array.from({ length: ex.count }, (_, idx) => ({
+                senIndex: idx + 1,
+                key: `e${ei}_s${idx + 1}`
+            }));
+
+            const examRows = allRows.filter(r =>
+                cols.some(c => (Number(r[c.key]) || Number(ei === 0 ? r[`sen${c.senIndex}`] : 0) || 0) > 0)
+            );
+            const rows = examRows.length > 0 ? examRows : allRows;
+
+            const unitSpans = new Array(rows.length).fill(0);
+            const topicSpans = new Array(rows.length).fill(0);
+            for (let i = 0; i < rows.length; i++) {
+                if (i === 0 || normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit)) {
+                    let span = 1;
+                    while (i + span < rows.length && normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit)) {
+                        span++;
+                    }
+                    unitSpans[i] = span;
+                }
+                if (
+                    i === 0 ||
+                    normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit) ||
+                    normalizeTr(rows[i].topic) !== normalizeTr(rows[i - 1].topic)
+                ) {
+                    let span = 1;
+                    while (
+                        i + span < rows.length &&
+                        normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit) &&
+                        normalizeTr(rows[i + span].topic) === normalizeTr(rows[i].topic)
+                    ) {
+                        span++;
+                    }
+                    topicSpans[i] = span;
+                }
+            }
+
+            const theadHtml = `
+                <tr class="bg-[#e8eef7] text-black">
+                    <th class="border border-black px-3 py-2 text-center font-bold">Ünite / Tema</th>
+                    <th class="border border-black px-3 py-2 text-center font-bold">Konu</th>
+                    <th class="border border-black px-3 py-2 text-center font-bold">Öğrenme Çıktısı (Kazanım)</th>
+                    ${cols.map(c => `<th class="border border-black px-3 py-2 text-center font-bold whitespace-nowrap">Senaryo ${c.senIndex}</th>`).join('')}
+                </tr>
+            `;
+
+            const tbodyHtml = rows.length
+                ? rows.map((r, i) => `
+                    <tr>
+                        ${unitSpans[i] > 0 ? `<td rowspan="${unitSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.unit || '')}</td>` : ''}
+                        ${topicSpans[i] > 0 ? `<td rowspan="${topicSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.topic || '')}</td>` : ''}
+                        <td class="border border-black px-3 py-2 text-left align-middle">${escapeHtml(r.outcomeText || '')}</td>
+                        ${cols.map(c => {
+                            const val = Number(r[c.key]) || Number(ei === 0 ? r[`sen${c.senIndex}`] : 0) || 0;
+                            return `<td class="border border-black px-2 py-2 text-center align-middle">${val > 0 ? val : ''}</td>`;
+                        }).join('')}
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="${3 + cols.length}" class="border border-black px-3 py-4 text-center text-slate-500">Bu sınavda henüz satır yok.</td></tr>`;
+
+            const tfootHtml = rows.length > 0
+                ? `
+                    <tr class="font-bold bg-white text-black">
+                        <td colspan="3" class="border border-black px-3 py-2 text-left font-bold">TOPLAM</td>
+                        ${cols.map(c => {
+                            const sum = rows.reduce((acc, r) => acc + (Number(r[c.key]) || Number(ei === 0 ? r[`sen${c.senIndex}`] : 0) || 0), 0);
+                            return `<td class="border border-black px-2 py-2 text-center font-bold">${sum}</td>`;
+                        }).join('')}
+                    </tr>
+                `
+                : '';
+
+            return `
+                <div class="print-exam-page space-y-3">
+                    <div class="text-center space-y-1 py-2 text-[#0f172a]" style="font-family: 'Times New Roman', Times, serif;">
+                        <div class="text-sm sm:text-base font-bold tracking-wide">2026-2027 EĞİTİM ÖĞRETİM YILI</div>
+                        <div class="text-sm sm:text-base font-bold tracking-wide">${tbl.grade}. SINIF ${escapeHtml(String(tbl.subjectName || '').toLocaleUpperCase('tr-TR'))} DERSİ</div>
+                        <div class="text-sm sm:text-base font-bold tracking-wide">${escapeHtml(termUpper)} KONU SORU DAĞILIM TABLOSU</div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs sm:text-sm border-collapse border border-black" style="font-family: 'Times New Roman', Times, serif;">
+                            <thead>${theadHtml}</thead>
+                            <tbody>${tbodyHtml}</tbody>
+                            <tfoot>${tfootHtml}</tfoot>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
         window.switchView = switchView;
 
         // =====================================================================
@@ -2151,104 +2244,16 @@
             document.getElementById('detail-meta').textContent = `${tbl.level} • ${tbl.term} • Güncelleme: ${tbl.updatedAt || ''}`;
 
             const officialHeader = document.getElementById('detail-official-header');
-            const thead = document.getElementById('detail-thead');
-            const tbody = document.getElementById('detail-rows-body');
-            const tfoot = document.getElementById('detail-tfoot');
+            const container = document.getElementById('detail-tables-container');
+            if (officialHeader) officialHeader.innerHTML = '';
 
             const exams = getTableExams(tbl);
-            const cols = getExamColumns(exams);
-            const rows = sortOutcomesChronologically(tbl.rows || []);
+            const allRows = sortOutcomesChronologically(tbl.rows || []);
 
-            const termUpper = String(tbl.term || '1. Dönem 1. Yazılı')
-                .toLocaleUpperCase('tr-TR')
-                .replace(/YAZILI/g, 'ORTAK YAZILI');
-            if (officialHeader) {
-                officialHeader.innerHTML = `
-                    <div class="text-sm sm:text-base font-bold tracking-wide">2026-2027 EĞİTİM ÖĞRETİM YILI</div>
-                    <div class="text-sm sm:text-base font-bold tracking-wide">${tbl.grade}. SINIF ${escapeHtml(String(tbl.subjectName || '').toLocaleUpperCase('tr-TR'))} DERSİ</div>
-                    <div class="text-sm sm:text-base font-bold tracking-wide">${escapeHtml(termUpper)} KONU SORU DAĞILIM TABLOSU</div>
-                `;
-            }
-
-            if (exams.length === 1) {
-                thead.innerHTML = `
-                    <tr class="bg-[#e8eef7] text-black">
-                        <th class="border border-black px-3 py-2 text-center font-bold">Ünite / Tema</th>
-                        <th class="border border-black px-3 py-2 text-center font-bold">Konu</th>
-                        <th class="border border-black px-3 py-2 text-center font-bold">Öğrenme Çıktısı (Kazanım)</th>
-                        ${cols.map(c => `<th class="border border-black px-3 py-2 text-center font-bold whitespace-nowrap">Senaryo ${c.senIndex}</th>`).join('')}
-                    </tr>
-                `;
-            } else {
-                thead.innerHTML = `
-                    <tr class="bg-[#e8eef7] text-black">
-                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Ünite / Tema</th>
-                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Konu</th>
-                        <th rowspan="2" class="border border-black px-3 py-2 text-center font-bold">Öğrenme Çıktısı (Kazanım)</th>
-                        ${exams.map(ex => `<th colspan="${ex.count}" class="border border-black px-2 py-1.5 text-center font-bold">${escapeHtml(ex.term)}</th>`).join('')}
-                    </tr>
-                    <tr class="bg-[#e8eef7] text-black">
-                        ${cols.map(c => `<th class="border border-black px-2 py-1.5 text-center font-bold whitespace-nowrap">Senaryo ${c.senIndex}</th>`).join('')}
-                    </tr>
-                `;
-            }
-
-            // Ünite ve Konu hücreleri için rowspan hesaplama
-            const unitSpans = new Array(rows.length).fill(0);
-            const topicSpans = new Array(rows.length).fill(0);
-            for (let i = 0; i < rows.length; i++) {
-                if (i === 0 || normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit)) {
-                    let span = 1;
-                    while (i + span < rows.length && normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit)) {
-                        span++;
-                    }
-                    unitSpans[i] = span;
-                }
-                if (
-                    i === 0 ||
-                    normalizeTr(rows[i].unit) !== normalizeTr(rows[i - 1].unit) ||
-                    normalizeTr(rows[i].topic) !== normalizeTr(rows[i - 1].topic)
-                ) {
-                    let span = 1;
-                    while (
-                        i + span < rows.length &&
-                        normalizeTr(rows[i + span].unit) === normalizeTr(rows[i].unit) &&
-                        normalizeTr(rows[i + span].topic) === normalizeTr(rows[i].topic)
-                    ) {
-                        span++;
-                    }
-                    topicSpans[i] = span;
-                }
-            }
-
-            tbody.innerHTML = rows.length
-                ? rows.map((r, i) => `
-                    <tr>
-                        ${unitSpans[i] > 0 ? `<td rowspan="${unitSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.unit || '')}</td>` : ''}
-                        ${topicSpans[i] > 0 ? `<td rowspan="${topicSpans[i]}" class="border border-black px-3 py-2 align-middle">${escapeHtml(r.topic || '')}</td>` : ''}
-                        <td class="border border-black px-3 py-2 text-left align-middle">${escapeHtml(r.outcomeText || '')}</td>
-                        ${cols.map(c => {
-                            const val = Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0;
-                            return `<td class="border border-black px-2 py-2 text-center align-middle">${val > 0 ? val : ''}</td>`;
-                        }).join('')}
-                    </tr>
-                `).join('')
-                : `<tr><td colspan="${3 + cols.length}" class="border border-black px-3 py-4 text-center text-slate-500">Bu tabloda henüz satır yok.</td></tr>`;
-
-            if (tfoot) {
-                if (rows.length > 0) {
-                    tfoot.innerHTML = `
-                        <tr class="font-bold bg-white text-black">
-                            <td colspan="3" class="border border-black px-3 py-2 text-left font-bold">TOPLAM</td>
-                            ${cols.map(c => {
-                                const sum = rows.reduce((acc, r) => acc + (Number(r[c.key]) || Number(r[`sen${c.senIndex}`]) || 0), 0);
-                                return `<td class="border border-black px-2 py-2 text-center font-bold">${sum}</td>`;
-                            }).join('')}
-                        </tr>
-                    `;
-                } else {
-                    tfoot.innerHTML = '';
-                }
+            if (container) {
+                container.innerHTML = exams
+                    .map((ex, ei) => buildSingleExamOfficialTableHtml(tbl, ex, ei, allRows))
+                    .join('');
             }
         }
 
