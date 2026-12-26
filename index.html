@@ -1162,14 +1162,91 @@
             const subNames = subSubjects
                 .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === levelKey)
                 .map(ss => ss.name);
-            const names = Array.from(new Set(subNames.filter(Boolean)))
+            const mainNames = subjects
+                .filter(s => normalizeLevelKey(s.level) === levelKey)
+                .map(s => s.name);
+            const names = Array.from(new Set([...subNames, ...mainNames].filter(Boolean)))
                 .sort((a, b) => a.localeCompare(b, 'tr-TR'));
 
             const prev = subjSel.value;
             subjSel.innerHTML = names.length
                 ? names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
-                : `<option value="">Bu kademede alt ders yok</option>`;
+                : `<option value="">Bu kademede ders yok</option>`;
             if (prev && names.includes(prev)) subjSel.value = prev;
+        }
+        async function handleCreateTable(e) {
+            e.preventDefault();
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            const userRole = normalizeRoleKey(currentUser?.role);
+
+            let level = document.getElementById('new-tbl-level')?.value || 'Ortaokul';
+            let subjectName = String(document.getElementById('new-tbl-subject')?.value || '').trim();
+            const grade = Number(document.getElementById('new-tbl-grade')?.value) || 5;
+
+            if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
+                level = levelLabel(userRole);
+                const uname = String(currentUser.username || '').trim();
+                const ownSubs = subSubjects
+                    .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === userRole && normalizeTr(ss.parentName) === normalizeTr(uname))
+                    .map(ss => ss.name);
+                if (!subjectName || (normalizeTr(subjectName) !== normalizeTr(uname) && !ownSubs.some(s => normalizeTr(s) === normalizeTr(subjectName)))) {
+                    subjectName = uname;
+                }
+            }
+
+            const rawExams = getSelectedExamsFromForm();
+            if (!subjectName || rawExams.length === 0) {
+                showToast('Ders ve en az bir sınav seçmelisiniz.', 'danger');
+                return;
+            }
+
+            const pruned = pruneEmptyRowsAndCols(previewRows, rawExams);
+            const finalExams = pruned.exams.length > 0 ? pruned.exams : [{ term: rawExams[0].term, count: 1 }];
+            const termSummary = finalExams.map(ex => ex.term).join(' + ');
+
+            const newTable = {
+                id: 'tbl-' + Date.now(),
+                level,
+                grade,
+                subjectName,
+                term: termSummary,
+                exams: finalExams,
+                updatedAt: new Date().toISOString().slice(0, 10),
+                rows: pruned.rows
+            };
+
+            tables.unshift(newTable);
+            saveTables(tables);
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('ksdt_tables').insert({
+                        id: newTable.id,
+                        level: newTable.level,
+                        grade: newTable.grade,
+                        subject_name: newTable.subjectName,
+                        term: newTable.term,
+                        exams: newTable.exams,
+                        rows: newTable.rows,
+                        updated_at: newTable.updatedAt
+                    });
+                    if (error) {
+                        console.error('Supabase ksdt_tables insert error:', error);
+                        showToast(`Veritabanına kaydedilemedi: ${error.message}`, 'danger');
+                    } else {
+                        showToast('Tablo Supabase veritabanına kaydedildi.', 'success');
+                    }
+                } catch (err) {
+                    console.error('Supabase ksdt_tables connection error:', err);
+                    showToast('Supabase kayıt bağlantısı kurulamadı.', 'danger');
+                }
+            } else {
+                showToast('Yeni KSDT tablosu yerel olarak oluşturuldu.', 'success');
+            }
+
+            renderAdminTablesList();
+            renderPublicTables();
+            openTableEditor(newTable.id);
         }
 
         function populateSubSubjectParentSelect() {
@@ -1182,7 +1259,10 @@
             const userSubject = String(currentUser?.username || '').trim();
 
             if (!isAdmin && (userRole === 'ortaokul' || userRole === 'ortaogretim')) {
-                if (levelSel) { levelSel.value = userRole; levelSel.disabled = true; }
+                if (levelSel) {
+                    levelSel.value = userRole;
+                    levelSel.disabled = true;
+                }
                 parentSel.innerHTML = `<option value="${escapeHtml(userSubject)}">${escapeHtml(userSubject)}</option>`;
                 parentSel.value = userSubject;
                 parentSel.disabled = true;
