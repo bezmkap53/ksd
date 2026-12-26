@@ -1328,32 +1328,39 @@
         function renderSubjectsList() {
             const container = document.getElementById('subjects-list-container');
             const badge = document.getElementById('subjects-count-badge');
-            const filterVal = document.getElementById('subjects-level-filter')?.value || 'all';
             if (!container) return;
-            const filtered = subjects.filter(s => filterVal === 'all' || normalizeLevelKey(s.level) === filterVal);
-            if (badge) badge.textContent = `${filtered.length} Ders`;
-            if (!filtered.length) {
-                container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Kayıtlı ders bulunmuyor.</p>`;
+
+            const filterVal = document.getElementById('subjects-level-filter')?.value || 'all';
+            const visible = subjects.filter(s => filterVal === 'all' || normalizeLevelKey(s.level) === filterVal);
+
+            if (badge) badge.textContent = `${visible.length} Ders`;
+            if (!visible.length) {
+                container.innerHTML = `<p class="col-span-full text-xs text-slate-400">Henüz kayıtlı ana ders bulunmuyor.</p>`;
                 return;
             }
-            container.innerHTML = filtered.map(s => {
+
+            const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
+            container.innerHTML = visible.map(s => {
                 const lvl = normalizeLevelKey(s.level);
+                const badgeClass = lvl === 'ortaogretim' ? 'bg-purple-100 text-purple-800' : 'bg-sky-100 text-sky-800';
                 return `
                     <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${lvl === 'ortaogretim' ? 'bg-purple-100 text-purple-800' : 'bg-sky-100 text-sky-800'}">${levelLabel(lvl)}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${badgeClass}">${levelLabel(lvl)}</span>
                             <span class="text-sm font-bold text-slate-800 truncate">${escapeHtml(s.name)}</span>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="editSubject('${escapeHtml(s.name)}', '${lvl}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100">Düzenle</button>
-                            <button onclick="deleteSubject('${escapeHtml(s.name)}', '${lvl}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
-                        </div>
+                        ${isAdmin ? `
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="editSubject('${escapeHtml(s.name)}', '${lvl}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100">Düzenle</button>
+                                <button onclick="deleteSubject('${escapeHtml(s.name)}', '${lvl}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Sil</button>
+                            </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
         }
 
-        function handleAddSubSubject(e) {
+        async function handleAddSubSubject(e) {
             e.preventDefault();
             if (!currentUser) return;
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
@@ -1372,25 +1379,40 @@
                 showToast('Bu alt ders zaten mevcut.', 'danger');
                 return;
             }
+
             const newSub = { id: 'sub-' + Date.now(), level, parentName, name };
+            if (supabaseClient) {
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('sub_subjects')
+                        .insert({
+                            id: newSub.id,
+                            level: newSub.level,
+                            parent_name: newSub.parentName,
+                            name: newSub.name
+                        })
+                        .select('*')
+                        .single();
+                    if (error) {
+                        showToast(`Alt ders veritabanına eklenemedi: ${error.message}`, 'danger');
+                        return;
+                    }
+                    if (data?.id) newSub.id = data.id;
+                } catch (err) {
+                    showToast('Alt ders veritabanı bağlantısı kurulamadı.', 'danger');
+                    return;
+                }
+            }
+
             subSubjects.push(newSub);
             saveSubSubjects(subSubjects);
-            if (supabaseClient) {
-                supabaseClient.from('sub_subjects').insert({
-                    id: newSub.id,
-                    level: newSub.level,
-                    parent_name: newSub.parentName,
-                    name: newSub.name
-                }).then(({ error }) => {
-                    if (error) showToast(`Alt ders veritabanına eklenemedi: ${error.message}`, 'danger');
-                }).catch(() => {});
-            }
             document.getElementById('new-sub-subject-name').value = '';
             renderSubSubjectsList();
-            showToast('Alt ders eklendi.', 'success');
+            populateSubjectSelects();
+            showToast('Alt ders Supabase veritabanına eklendi.', 'success');
         }
 
-        function deleteSubSubject(id) {
+        async function deleteSubSubject(id) {
             const target = subSubjects.find(ss => String(ss.id) === String(id));
             if (!target) return;
             const isAdmin = normalizeRoleKey(currentUser?.role) === 'admin';
@@ -1401,14 +1423,24 @@
                 showToast('Yalnızca kendi dersinize ait alt dersi silebilirsiniz.', 'danger');
                 return;
             }
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('sub_subjects').delete().eq('id', id);
+                    if (error) {
+                        showToast(`Alt ders veritabanından silinemedi: ${error.message}`, 'danger');
+                        return;
+                    }
+                } catch (err) {
+                    showToast('Alt ders silme bağlantısı kurulamadı.', 'danger');
+                    return;
+                }
+            }
+
             subSubjects = subSubjects.filter(ss => String(ss.id) !== String(id));
             saveSubSubjects(subSubjects);
-            if (supabaseClient) {
-                supabaseClient.from('sub_subjects').delete().eq('id', id).then(({ error }) => {
-                    if (error) showToast(`Alt ders veritabanından silinemedi: ${error.message}`, 'danger');
-                }).catch(() => {});
-            }
             renderSubSubjectsList();
+            populateSubjectSelects();
             showToast('Alt ders silindi.', 'info');
         }
 
