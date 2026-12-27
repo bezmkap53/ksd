@@ -50,6 +50,9 @@
             </div>
 
             <nav class="flex items-center gap-2">
+                <button id="nav-builder" onclick="switchView('builder')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/30 transition">
+                    KSDT Oluşturucu
+                </button>
                 <button id="nav-public" onclick="switchView('public')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-[#0b2545] transition">
                     Yayınlanan Tablolar
                 </button>
@@ -121,6 +124,150 @@
                 <div id="detail-official-header" class="text-center space-y-1 py-2 text-[#0f172a]" style="font-family: 'Times New Roman', Times, serif;"></div>
                 <div id="detail-tables-container" class="space-y-8"></div>
             </div>
+        </section>
+
+        <!-- GİRİŞSİZ HIZLI KSDT OLUŞTURUCU EKRANI -->
+        <section id="view-builder" class="hidden space-y-6">
+            <div class="no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-extrabold text-[#0b2545]">Hızlı KSDT Oluşturucu (Girişsiz)</h1>
+                        <p class="text-xs sm:text-sm text-slate-500">Giriş yapmadan veritabanındaki ders ve kazanımları okuyarak tablonuzu oluşturabilir ve PDF olarak yazdırabilirsiniz. Veritabanına kayıt yapılmaz.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="syncAllFromSupabase(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            Verileri Yenile
+                        </button>
+                        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#0b2545] hover:bg-slate-800 text-white transition">
+                            Yazdır / PDF
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <select id="pub-bld-level" onchange="populatePublicBuilderSubjects(); renderPublicBuilder(true);" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="Ortaokul">Ortaokul</option>
+                        <option value="Ortaöğretim">Ortaöğretim</option>
+                    </select>
+                    <select id="pub-bld-grade" onchange="renderPublicBuilder(true);" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="5">5. Sınıf</option>
+                        <option value="6">6. Sınıf</option>
+                        <option value="7">7. Sınıf</option>
+                        <option value="8">8. Sınıf</option>
+                        <option value="9">9. Sınıf</option>
+                        <option value="10">10. Sınıf</option>
+                        <option value="11">11. Sınıf</option>
+                        <option value="12">12. Sınıf</option>
+                    </select>
+                    <select id="pub-bld-subject" onchange="renderPublicBuilder(true);" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <select id="pub-bld-term" onchange="renderPublicBuilder(false);" class="sm:col-span-8 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="1. Dönem 1. Yazılı">1. Dönem 1. Yazılı</option>
+                        <option value="1. Dönem 2. Yazılı">1. Dönem 2. Yazılı</option>
+                        <option value="2. Dönem 1. Yazılı">2. Dönem 1. Yazılı</option>
+                        <option value="2. Dönem 2. Yazılı">2. Dönem 2. Yazılı</option>
+                    </select>
+                    <select id="pub-bld-sen" onchange="renderPublicBuilder(false);" class="sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="1">1 Senaryo</option>
+                        <option value="2">2 Senaryo</option>
+                        <option value="3" selected>3 Senaryo</option>
+                        <option value="4">4 Senaryo</option>
+                        <option value="5">5 Senaryo</option>
+                        <option value="6">6 Senaryo</option>
+                        <option value="7">7 Senaryo</option>
+                        <option value="8">8 Senaryo</option>
+                        <option value="9">9 Senaryo</option>
+                        <option value="10">10 Senaryo</option>
+                    </select>
+                </div>
+
+                <!-- 2. Sınav (Opsiyonel) -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <select id="pub-bld-term2" onchange="updatePublicBuilderOptionalExamRows(); renderPublicBuilder(false);" class="sm:col-span-8 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="">2. Sınav Ekleme (Opsiyonel)</option>
+                        <option value="1. Dönem 1. Yazılı">1. Dönem 1. Yazılı</option>
+                        <option value="1. Dönem 2. Yazılı">1. Dönem 2. Yazılı</option>
+                        <option value="2. Dönem 1. Yazılı">2. Dönem 1. Yazılı</option>
+                        <option value="2. Dönem 2. Yazılı">2. Dönem 2. Yazılı</option>
+                    </select>
+                    <select id="pub-bld-sen2" onchange="renderPublicBuilder(false);" disabled class="sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-100 text-slate-400">
+                        <option value="1">1 Senaryo</option>
+                        <option value="2">2 Senaryo</option>
+                        <option value="3" selected>3 Senaryo</option>
+                        <option value="4">4 Senaryo</option>
+                        <option value="5">5 Senaryo</option>
+                        <option value="6">6 Senaryo</option>
+                        <option value="7">7 Senaryo</option>
+                        <option value="8">8 Senaryo</option>
+                        <option value="9">9 Senaryo</option>
+                        <option value="10">10 Senaryo</option>
+                    </select>
+                </div>
+
+                <!-- 3. Sınav (Opsiyonel) -->
+                <div id="pub-bld-exam3-row" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <select id="pub-bld-term3" onchange="updatePublicBuilderOptionalExamRows(); renderPublicBuilder(false);" class="sm:col-span-8 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="">3. Sınav Ekleme (Opsiyonel)</option>
+                        <option value="1. Dönem 1. Yazılı">1. Dönem 1. Yazılı</option>
+                        <option value="1. Dönem 2. Yazılı">1. Dönem 2. Yazılı</option>
+                        <option value="2. Dönem 1. Yazılı">2. Dönem 1. Yazılı</option>
+                        <option value="2. Dönem 2. Yazılı">2. Dönem 2. Yazılı</option>
+                    </select>
+                    <select id="pub-bld-sen3" onchange="renderPublicBuilder(false);" disabled class="sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-100 text-slate-400">
+                        <option value="1">1 Senaryo</option>
+                        <option value="2">2 Senaryo</option>
+                        <option value="3" selected>3 Senaryo</option>
+                        <option value="4">4 Senaryo</option>
+                        <option value="5">5 Senaryo</option>
+                        <option value="6">6 Senaryo</option>
+                        <option value="7">7 Senaryo</option>
+                        <option value="8">8 Senaryo</option>
+                        <option value="9">9 Senaryo</option>
+                        <option value="10">10 Senaryo</option>
+                    </select>
+                </div>
+
+                <!-- 4. Sınav (Opsiyonel) -->
+                <div id="pub-bld-exam4-row" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <select id="pub-bld-term4" onchange="updatePublicBuilderOptionalExamRows(); renderPublicBuilder(false);" class="sm:col-span-8 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                        <option value="">4. Sınav Ekleme (Opsiyonel)</option>
+                        <option value="1. Dönem 1. Yazılı">1. Dönem 1. Yazılı</option>
+                        <option value="1. Dönem 2. Yazılı">1. Dönem 2. Yazılı</option>
+                        <option value="2. Dönem 1. Yazılı">2. Dönem 1. Yazılı</option>
+                        <option value="2. Dönem 2. Yazılı">2. Dönem 2. Yazılı</option>
+                    </select>
+                    <select id="pub-bld-sen4" onchange="renderPublicBuilder(false);" disabled class="sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-100 text-slate-400">
+                        <option value="1">1 Senaryo</option>
+                        <option value="2">2 Senaryo</option>
+                        <option value="3" selected>3 Senaryo</option>
+                        <option value="4">4 Senaryo</option>
+                        <option value="5">5 Senaryo</option>
+                        <option value="6">6 Senaryo</option>
+                        <option value="7">7 Senaryo</option>
+                        <option value="8">8 Senaryo</option>
+                        <option value="9">9 Senaryo</option>
+                        <option value="10">10 Senaryo</option>
+                    </select>
+                </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead id="pub-bld-thead"></thead>
+                            <tbody id="pub-bld-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-[11px] text-slate-500">Yaptığınız değişiklikler veritabanına kaydedilmez, yalnızca aşağıdaki çıktı tablosuna yansır.</p>
+                        <button type="button" onclick="addPublicBuilderRow()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                            + Satır Ekle
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canlı Resmi Çıktı / Yazdırılabilir Tablo -->
+            <div id="pub-bld-print-area" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 print-sheet"></div>
         </section>
 
         <!-- YÖNETİM / GİRİŞ EKRANI -->
@@ -560,24 +707,36 @@
     <script>
         function switchView(view) {
             const isPublic = view === 'public';
+            const isBuilder = view === 'builder';
+            const isAdmin = view === 'admin';
             document.getElementById('view-public')?.classList.toggle('hidden', !isPublic);
-            document.getElementById('view-admin')?.classList.toggle('hidden', isPublic);
+            document.getElementById('view-builder')?.classList.toggle('hidden', !isBuilder);
+            document.getElementById('view-admin')?.classList.toggle('hidden', !isAdmin);
 
+            const navBuilder = document.getElementById('nav-builder');
             const navPublic = document.getElementById('nav-public');
             const navAdmin = document.getElementById('nav-admin');
+            if (navBuilder) {
+                navBuilder.className = isBuilder
+                    ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-[#0b2545] transition'
+                    : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/30 transition';
+            }
             if (navPublic) {
                 navPublic.className = isPublic
                     ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-[#0b2545] transition'
                     : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-white border border-sky-400/30 transition';
             }
             if (navAdmin) {
-                navAdmin.className = !isPublic
+                navAdmin.className = isAdmin
                     ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-[#0b2545] transition'
                     : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-white border border-sky-400/30 transition';
             }
 
             if (isPublic) {
                 renderPublicTables();
+            } else if (isBuilder) {
+                populatePublicBuilderSubjects();
+                renderPublicBuilder(false);
             } else if (!currentUser) {
                 populateLoginUsers();
             }
@@ -596,7 +755,7 @@
             const examRows = allRows.filter(r =>
                 cols.some(c => (Number(r[c.key]) || Number(ei === 0 ? r[`sen${c.senIndex}`] : 0) || 0) > 0)
             );
-            const rows = examRows.length > 0 ? examRows : allRows;
+            const rows = examRows;
 
             const unitSpans = new Array(rows.length).fill(0);
             const topicSpans = new Array(rows.length).fill(0);
@@ -835,6 +994,8 @@
         let activeTableId = null;
         let previewRows = [];
         let lastPreviewContextKey = '';
+        let pubBuilderRows = [];
+        let lastPubBuilderKey = '';
 
         function normalizeRoleKey(role) {
             const r = normalizeTr(role);
@@ -2540,6 +2701,199 @@
             document.getElementById('public-table-detail')?.classList.add('hidden');
         }
 
+        // =====================================================================
+        // GİRİŞSİZ HIZLI KSDT OLUŞTURUCU (SADECE OKUMA / YAZDIRMA)
+        // =====================================================================
+        function populatePublicBuilderSubjects() {
+            const levelSel = document.getElementById('pub-bld-level');
+            const subjSel = document.getElementById('pub-bld-subject');
+            if (!subjSel) return;
+
+            const levelKey = normalizeLevelKey(levelSel?.value || 'Ortaokul');
+            const subNames = subSubjects
+                .filter(ss => normalizeLevelKey(ss.level || getSubjectLevel(ss.parentName)) === levelKey)
+                .map(ss => ss.name);
+            const mainNames = subjects
+                .filter(s => normalizeLevelKey(s.level) === levelKey)
+                .map(s => s.name);
+            const outcomeNames = outcomes
+                .filter(o => normalizeLevelKey(o.level || (Number(o.grade) >= 9 ? 'ortaogretim' : 'ortaokul')) === levelKey)
+                .map(o => o.subjectName);
+
+            const names = Array.from(new Set([...subNames, ...mainNames, ...outcomeNames].filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b, 'tr-TR'));
+
+            const prev = subjSel.value;
+            subjSel.innerHTML = names.length
+                ? names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
+                : `<option value="">Bu kademede ders yok</option>`;
+            if (prev && names.includes(prev)) subjSel.value = prev;
+        }
+
+        function updatePublicBuilderCell(idx, key, val) {
+            if (!pubBuilderRows[idx]) return;
+            if (key.startsWith('e') && key.includes('_s')) {
+                pubBuilderRows[idx][key] = Math.max(0, Number(val) || 0);
+            } else {
+                pubBuilderRows[idx][key] = String(val || '');
+            }
+            renderPublicBuilderPrintArea();
+        }
+
+        function updatePublicBuilderOptionalExamRows() {
+            const exam2 = document.getElementById('pub-bld-term2')?.value || '';
+            const sen2 = document.getElementById('pub-bld-sen2');
+            const exam3Row = document.getElementById('pub-bld-exam3-row');
+            const exam3Sel = document.getElementById('pub-bld-term3');
+            const sen3 = document.getElementById('pub-bld-sen3');
+            const exam4Row = document.getElementById('pub-bld-exam4-row');
+            const exam4Sel = document.getElementById('pub-bld-term4');
+            const sen4 = document.getElementById('pub-bld-sen4');
+
+            const enableSelect = (sel, enabled) => {
+                if (!sel) return;
+                sel.disabled = !enabled;
+                sel.className = enabled
+                    ? 'sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white'
+                    : 'sm:col-span-4 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-100 text-slate-400';
+            };
+
+            enableSelect(sen2, Boolean(exam2));
+            if (exam2) {
+                exam3Row?.classList.remove('hidden');
+            } else {
+                exam3Row?.classList.add('hidden');
+                if (exam3Sel) exam3Sel.value = '';
+                enableSelect(sen3, false);
+                exam4Row?.classList.add('hidden');
+                if (exam4Sel) exam4Sel.value = '';
+                enableSelect(sen4, false);
+                return;
+            }
+
+            const exam3 = exam3Sel?.value || '';
+            enableSelect(sen3, Boolean(exam3));
+            if (exam3) {
+                exam4Row?.classList.remove('hidden');
+            } else {
+                exam4Row?.classList.add('hidden');
+                if (exam4Sel) exam4Sel.value = '';
+                enableSelect(sen4, false);
+                return;
+            }
+
+            const exam4 = exam4Sel?.value || '';
+            enableSelect(sen4, Boolean(exam4));
+        }
+
+        function getPublicBuilderExams() {
+            const list = [];
+            const term1 = document.getElementById('pub-bld-term')?.value || '';
+            const count1 = Math.max(1, Number(document.getElementById('pub-bld-sen')?.value) || 3);
+            if (term1) list.push({ term: term1, count: count1 });
+            for (let i = 2; i <= 4; i++) {
+                const term = document.getElementById(`pub-bld-term${i}`)?.value || '';
+                const count = Math.max(1, Number(document.getElementById(`pub-bld-sen${i}`)?.value) || 3);
+                if (term) list.push({ term, count });
+            }
+            return list;
+        }
+
+        function addPublicBuilderRow() {
+            pubBuilderRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
+            renderPublicBuilder(false);
+        }
+
+        function removePublicBuilderRow(idx) {
+            pubBuilderRows.splice(idx, 1);
+            if (pubBuilderRows.length === 0) {
+                pubBuilderRows.push({ month: '', week: '', unit: '', topic: '', outcomeText: '' });
+            }
+            renderPublicBuilder(false);
+        }
+
+        function renderPublicBuilderPrintArea() {
+            const printArea = document.getElementById('pub-bld-print-area');
+            if (!printArea) return;
+            const level = document.getElementById('pub-bld-level')?.value || 'Ortaokul';
+            const grade = Number(document.getElementById('pub-bld-grade')?.value) || 5;
+            const subjectName = document.getElementById('pub-bld-subject')?.value || '';
+            const exams = getPublicBuilderExams();
+            const termSummary = exams.map(ex => ex.term).join(' + ');
+
+            const fakeTbl = { level, grade, subjectName, term: termSummary };
+            printArea.innerHTML = exams
+                .map((ex, ei) => buildSingleExamOfficialTableHtml(fakeTbl, ex, ei, pubBuilderRows))
+                .join('');
+        }
+
+        function renderPublicBuilder(reloadOutcomes = false) {
+            const thead = document.getElementById('pub-bld-thead');
+            const tbody = document.getElementById('pub-bld-tbody');
+            const meta = document.getElementById('pub-bld-meta');
+            if (!thead || !tbody) return;
+
+            const level = document.getElementById('pub-bld-level')?.value || 'Ortaokul';
+            const grade = Number(document.getElementById('pub-bld-grade')?.value) || 5;
+            const subjectName = document.getElementById('pub-bld-subject')?.value || '';
+            updatePublicBuilderOptionalExamRows();
+            const exams = getPublicBuilderExams();
+            const ctxKey = `${level}::${grade}::${subjectName}`;
+            if (reloadOutcomes || ctxKey !== lastPubBuilderKey || pubBuilderRows.length === 0) {
+                lastPubBuilderKey = ctxKey;
+                const matched = getMatchingOutcomesForTable(level, grade, subjectName);
+                pubBuilderRows = matched.length
+                    ? matched.map(o => ({
+                        month: o.month || '',
+                        week: o.week || '',
+                        unit: o.unit || '',
+                        topic: o.topic || '',
+                        outcomeText: o.outcomeText || ''
+                    }))
+                    : [{ month: '', week: '', unit: '', topic: '', outcomeText: '' }];
+            }
+
+            const cols = getExamColumns(exams);
+            if (meta) meta.textContent = `${pubBuilderRows.length} Satır • ${cols.length} Senaryo Sütunu`;
+            thead.innerHTML = buildDynamicTableHeader(exams, true);
+
+            const displayRows = mergeRowsWithHolidays(pubBuilderRows);
+            tbody.innerHTML = displayRows.map(item => {
+                if (item.isHoliday) {
+                    return `
+                        <tr class="bg-amber-50 text-amber-900 font-bold">
+                            <td class="border border-amber-200 px-2 py-2 whitespace-nowrap">${escapeHtml(item.month)}</td>
+                            <td class="border border-amber-200 px-2 py-2 whitespace-nowrap">${escapeHtml(item.week)}</td>
+                            <td colspan="${4 + cols.length}" class="border border-amber-200 px-3 py-2 text-center tracking-wide">
+                                📅 ${escapeHtml(item.label)}
+                            </td>
+                        </tr>
+                    `;
+                }
+                const r = item;
+                const ri = item._origIndex;
+                return `
+                    <tr>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.month)}" placeholder="Ay" onchange="updatePublicBuilderCell(${ri}, 'month', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.week)}" placeholder="Hafta" onchange="updatePublicBuilderCell(${ri}, 'week', this.value)" class="w-24 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.unit)}" placeholder="Ünite" onchange="updatePublicBuilderCell(${ri}, 'unit', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.topic)}" placeholder="Konu" onchange="updatePublicBuilderCell(${ri}, 'topic', this.value)" class="w-32 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        <td class="border border-slate-200 p-1"><input type="text" value="${escapeHtml(r.outcomeText)}" placeholder="Kazanım metni" onchange="updatePublicBuilderCell(${ri}, 'outcomeText', this.value)" class="w-56 rounded border border-slate-200 px-2 py-1 text-xs" /></td>
+                        ${cols.map(c => `
+                            <td class="border border-slate-200 p-1 text-center">
+                                <input type="number" min="0" value="${Number(r[c.key]) || 0}" oninput="updatePublicBuilderCell(${ri}, '${c.key}', this.value)" class="w-12 rounded border border-slate-200 px-1 py-1 text-center text-xs" />
+                            </td>
+                        `).join('')}
+                        <td class="border border-slate-200 p-1 text-center">
+                            <button type="button" onclick="removePublicBuilderRow(${ri})" class="text-rose-600 font-bold px-2">✕</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            renderPublicBuilderPrintArea();
+        }
+
         async function syncAllFromSupabase(notifySuccess = false) {
             if (!supabaseClient) {
                 if (notifySuccess) {
@@ -2672,7 +3026,11 @@
 
             populateLoginUsers();
             populateSubjectSelects();
+            populatePublicBuilderSubjects();
             renderPublicTables();
+            if (!document.getElementById('view-builder')?.classList.contains('hidden')) {
+                renderPublicBuilder(false);
+            }
             if (currentUser) {
                 applySubjectPermissions();
                 renderAdminTablesList();
@@ -2732,11 +3090,21 @@
                 renderHolidaysList,
                 renderPublicTables,
                 openPublicTableDetail,
-                closePublicTableDetail
+                closePublicTableDetail,
+                populatePublicBuilderSubjects,
+                updatePublicBuilderCell,
+                updatePublicBuilderOptionalExamRows,
+                getPublicBuilderExams,
+                addPublicBuilderRow,
+                removePublicBuilderRow,
+                renderPublicBuilderPrintArea,
+                renderPublicBuilder
             });
             populateLoginUsers();
             populateSubjectSelects();
+            populatePublicBuilderSubjects();
             updateOptionalExamRows();
+            updatePublicBuilderOptionalExamRows();
             renderPublicTables();
             syncAllFromSupabase(false);
         });
